@@ -1553,6 +1553,48 @@ for method,path,summary,body,response in [
   op['description']+=' 用户明确触发后才执行版本与程序提供的 canary，受限输出与取消／超时；已接入版本窗口为 SkillSpector 2.13.x、Skill-Up 0.15.x。Skill-Up 只在已固定本机镜像的独立无网络容器内运行 --version 和可信 eval.yaml validate，不运行 Agent 或模型、不接受任意命令，也不直接处理用户 YAML。共享效果测试执行槽；清理未确认时阻断新任务并返回 cleanupJobId，可通过既有 check-jobs cancel 重试清理。工具未安装、不兼容、探测失败及未知能力通过结构化检查分别保留，通常仍为 HTTP 200 的诊断结果。'
  paths.setdefault(path,{})[method]=op
 
+# App-owned standing missions; domain receipts belong to the bot and its epoch.
+bot_epoch = {'type':'integer','minimum':1}
+bot_evidence = arr(obj(extra=True))
+bot_question = {'question':st(), 'dueAt':st(format='date-time'), 'priority':dict(integer, minimum=0, maximum=10)}
+bot_seed = {'judgment':st(), 'evidence':bot_evidence, 'nextQuestion':st(), 'nextCheckAt':st(format='date-time')}
+schemas.update({
+ 'BotConfigInput':obj({'mission':st(minLength=1,maxLength=2000), 'enabled':bool_, 'epoch':bot_epoch, 'seed':obj(bot_seed)}, ['mission','epoch','enabled']),
+ 'BotObservation':obj({k:st() for k in ('id','kind','title','summary','ref','fingerprint','observedAt')}, ['id']),
+ 'BotCoverage':obj({'status':st(enum=['complete','partial','unknown']), 'through':st()}, ['status']),
+ 'BotObserveInput':obj({'epoch':bot_epoch, 'items':arr(ref('BotObservation')), 'coverage':ref('BotCoverage')}, ['epoch','items']),
+ 'BotStepInput':obj({'epoch':bot_epoch, 'requestId':st(description='手动检查的稳定编号；普通轮询省略。')}, ['epoch']),
+ 'BotResultInput':obj({'epoch':bot_epoch, 'actionId':st(), 'changed':bool_, **bot_seed, 'questions':arr(obj(bot_question,['question'])), 'coverage':ref('BotCoverage'), 'error':st()}, ['epoch','actionId']),
+ 'BotFeedbackInput':obj({'epoch':bot_epoch, 'requestId':st(), 'kind':st(enum=['quieter','normal'])}, ['epoch','requestId','kind']),
+ 'BotAction':obj({'id':st(), 'epoch':bot_epoch, 'kind':st(enum=['observe','investigate']), 'reason':st(), 'question':st(), 'agendaId':st(), 'materials':arr(ref('BotObservation')), 'createdAt':st(format='date-time'), 'basisIds':arr(st()), 'policy':st(), 'coverageUncertain':bool_}, ['id','epoch','kind','reason','question','materials','createdAt','policy']),
+ 'BotRecord':obj({'epoch':bot_epoch, 'evidenceRefs':arr(st()), 'actionId':st(), 'kind':st(), 'question':st(), 'at':st(format='date-time'), 'changed':bool_, 'notify':bool_, 'judgment':st(), 'error':st()}, ['epoch','actionId','kind','question','at','changed','notify']),
+ 'BotView':obj({'appId':st(), 'key':st(), 'mission':st(), 'epoch':bot_epoch, 'enabled':bool_, 'judgment':st(), 'evidence':bot_evidence, 'agenda':arr(obj({'id':st(), 'retryAt':st(), 'waitingForCoverage':bool_, **bot_question}, ['id','question'])), 'coverage':ref('BotCoverage'), 'action':{'anyOf':[ref('BotAction'),{'type':'null'}]}, 'lastDecision':st(), 'lastError':st(), 'notify':bool_, 'quiet':bool_, 'blockedUntil':st(), 'updatedAt':st(), 'history':arr(ref('BotRecord'))}, ['appId','key','mission','epoch','enabled','judgment','evidence','agenda','coverage','action','lastDecision','notify','quiet','updatedAt','history'])
+})
+bot_collection = '/applications/{appId}/bots'
+bot_base = bot_collection + '/{key}'
+for method,path,summary,body in [
+ ('get','/bots','管理员查看所有应用的主动 Bot',None),
+ ('get',bot_collection,'列出本应用的主动 Bot',None),
+ ('get',bot_base,'读取 Bot 的使命、记忆、议程和行动',None),
+ ('put',bot_base,'按配置版本更新使命与启停状态','BotConfigInput'),
+ ('post',bot_base+'/observations','提交不可变的观察记录及感知覆盖范围','BotObserveInput'),
+ ('post',bot_base+'/step','推进仲裁并读取当前行动；无待执行行动时返回 null','BotStepInput'),
+ ('post',bot_base+'/results','按行动编号提交执行结果','BotResultInput'),
+ ('post',bot_base+'/feedback','按请求编号记录通知偏好','BotFeedbackInput')
+]:
+ op=paths[path][method]
+ op['summary']=summary
+ op['x-administrator-only']=path=='/bots'
+ if path!='/bots':
+  op['x-application-scopes']=['read'] if method=='get' else ['read','run']
+  op['description']='应用凭据须属于该应用并覆盖其默认实例及工作区；管理员也可以访问。写操作在 Bot 当前配置版本内去重。'
+  op['responses']['404']={'description':'application_not_found 表示应用未登记，bot_not_found 表示应用存在但该 Bot 尚未创建。','content':{'application/json':{'schema':ref('Error')}}}
+ response=arr(ref('BotView')) if path in ['/bots',bot_collection] else ref('BotView')
+ op['responses']['200']={'description':'持久化状态。','content':{'application/json':{'schema':response}}}
+ if body:
+  op['requestBody']={'required':True,'content':{'application/json':{'schema':ref(body)}}}
+  op['responses']['409']={'description':'配置版本过期或请求与既有记录冲突。','content':{'application/json':{'schema':ref('Error')}}}
+
 spec={'openapi':'3.1.0','info':{'title':'RunDesk Control API (RDCA)','version':re.search(r'const Version = "([^"]+)"',(root/'internal/app/api_v1.go').read_text()).group(1),'description':'RunDesk Control API（RDCA），RunDesk 自有的应用与管理契约；不依赖 HarnessRouter；附加 UHP /v1 入口共用任务核心，具体范围与限制见 docs/UHP.md，不声明完整规范兼容。/api/v1 为稳定入口；新增可选字段不改变既有语义。应用凭据绑定应用、实例、项目和 scopes；x-administrator-only 标识管理接口，x-application-scopes 标识应用所需权限。任务接收、执行终态和业务评测分开；事件保留后端原生载荷。独立 Kun 0.17.0 / worker 协议 16；Kun 与 Codex 的内部调试能力不同。0.61.0 起日常会话与应用任务仅接受 Codex，Kun 用于维护、轨迹问答及保留的研究 API；普通 Kun 提交返回 kun_maintenance_only。当前应用接入、错误、幂等及示例见 docs/API-V1.md。'},'servers':[{'url':'/api/v1'}],'security':[{'BearerAuth':[]},{'BrowserCookie':[]}],'paths':paths,'components':{'securitySchemes':{'BearerAuth':{'type':'http','scheme':'bearer'},'BrowserCookie':{'type':'apiKey','in':'cookie','name':'rundesk'},'BuildTaskCapability':{'type':'http','scheme':'bearer','description':'仅构建助手MCP接受的短期任务能力，不是管理员或应用令牌。'},'SetupTaskCapability':{'type':'http','scheme':'bearer','description':'仅初始化修复MCP接受的短期任务能力，不是管理员或应用令牌。'}},'schemas':schemas}}
 (root/'internal/app/openapi.json').write_text(json.dumps(spec,ensure_ascii=False,indent=2)+'\n')
 print(f'{len(paths)} paths, {sum(len(v) for v in paths.values())} operations')

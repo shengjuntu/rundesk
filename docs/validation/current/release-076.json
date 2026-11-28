@@ -1,0 +1,130 @@
+{
+  "version": "0.76.0",
+  "status": "passed",
+  "date": "2026-11-27",
+  "scope": "Durable proactive bots in RunDesk; research topic adapter in News2douyin 0.65.0",
+  "baseline": {
+    "file": "rundesk-v0.75.1-docker-base-fix-source.zip",
+    "sha256": "e7a6594b8e592c223ebea024d79bb12fe4f012ce37b65cf555774a3b6b38c696",
+    "testsAndSubtestsPassed": 1252,
+    "optionalTestsSkipped": 22,
+    "packagesPassed": 20,
+    "packagesWithoutTests": 4
+  },
+  "environment": {
+    "host": "Linux amd64",
+    "go": "1.25.12"
+  },
+  "checks": [
+    {
+      "id": "go-full",
+      "command": "go test -json -count=1 -timeout=600s ./...",
+      "status": "passed",
+      "testsAndSubtestsPassed": 1262,
+      "optionalTestsSkipped": 22,
+      "packagesPassed": 20,
+      "packagesWithoutTests": 4
+    },
+    {
+      "id": "go-race",
+      "command": "go test -race -count=1 across all packages; internal/app split into 8 disjoint test groups using the same frozen race binary",
+      "status": "passed",
+      "topLevelAppTests": 606,
+      "notes": "An earlier monolithic run reached its 600-second timeout. The split run executed every top-level app test exactly once and completed all other packages.",
+      "testsAndSubtestsPassed": 1262,
+      "optionalTestsSkipped": 22,
+      "packagesPassed": 20,
+      "packagesWithoutTests": 4
+    },
+    {
+      "id": "go-vet",
+      "command": "go vet ./...",
+      "status": "passed"
+    },
+    {
+      "id": "kun-sdk-race-vet",
+      "command": "cd third_party/kun-sdk && go test -race -count=1 ./... && go vet ./...",
+      "status": "passed",
+      "testsAndSubtestsPassed": 43,
+      "optionalTestsSkipped": 0,
+      "packagesPassed": 3,
+      "packagesWithoutTests": 0
+    },
+    {
+      "id": "build",
+      "command": "CGO_ENABLED=0 go build -buildvcs=false -trimpath ./cmd/rundesk",
+      "status": "passed",
+      "targets": [
+        {
+          "goosGoarch": "linux/amd64",
+          "sha256": "ef57e0187f0bc4bcf7ceb400c4e547e1809e29ebda7748f6ffcbe14053aa5e05"
+        },
+        {
+          "goosGoarch": "windows/amd64",
+          "sha256": "e29fd0deaadebac6057a0dd4e1c0b236ae50b0a4c21f0b3b4a6d21680f51deb7"
+        }
+      ],
+      "linuxVersion": "RunDesk 0.76.0"
+    },
+    {
+      "id": "python",
+      "command": "python3 -B -m unittest discover -s scripts -p test_*.py",
+      "status": "passed",
+      "testsPassed": 131
+    },
+    {
+      "id": "api-docs",
+      "command": "python3 -B scripts/check-docs.py; python3 -B scripts/generate-openapi.py in a fresh tree",
+      "status": "passed",
+      "operations": 334,
+      "openapiRegeneration": "byte-identical",
+      "documents": 100,
+      "paths": 279
+    },
+    {
+      "id": "portable-package",
+      "command": "python3 -B scripts/test_portable_package.py --binary <linux-binary> --output-dir <temporary-dir>",
+      "status": "passed",
+      "checksPassed": 10,
+      "recipeExports": [
+        "hyperframes",
+        "news2douyin",
+        "openmontage",
+        "people-search",
+        "video-build",
+        "video-use"
+      ]
+    },
+    {
+      "id": "browser-panel",
+      "command": "node internal/web/tests/bots-browser.cjs",
+      "status": "passed",
+      "environment": "Chromium with fixture responses",
+      "scope": "Actual Tasks markup, bot projections, rendering of evidence, and feedback retries"
+    },
+    {
+      "id": "legacy-upgrade",
+      "command": "Isolated v0.75.1 --demo → v0.76.0 --demo → v0.76.0 restart on the same data directory",
+      "status": "passed",
+      "scope": "Created a workspace, instance and application on the original version. Their identities survived upgrade, then the new mission and quiet preference survived another restart."
+    },
+    {
+      "id": "cross-project-http",
+      "command": "pytest -q tests/test_focus_bot_live.py (News2douyin 0.65.0, built Linux RunDesk with a simulated Codex app-server)",
+      "status": "passed",
+      "testsPassed": 2,
+      "scope": "Real host application sessions, authenticated HTTP and News MCP callbacks, both SQLite databases; simulated Codex app-server and controlled search source"
+    },
+    {
+      "id": "browser-ownership",
+      "command": "Chromium exercise against the live News site and RunDesk process",
+      "status": "passed",
+      "scope": "Ownership changed in both directions while preserving memory, checked across desktop and mobile layouts"
+    }
+  ],
+  "limits": [
+    "The Go suite skips the separately installed Kun CLI, optional SkillSpector/Skill-Up fixtures and opt-in public market tests when unavailable.",
+    "Cross-project tests use the real RunDesk host and local databases with controlled action executors; public news fetching, production Codex or model accounts, and a Docker Engine were not exercised.",
+    "Windows was cross-compiled; the executable was not launched on Windows."
+  ]
+}

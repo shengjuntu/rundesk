@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.76.0 — 2026-11-27
+
+Persistent application bots own a mission, observation receipts, evidence-backed judgments and a multi-question agenda. A due expectation can reserve a new action in the host while its application is offline. News2douyin is the first sensor and research adapter. [Setup and protocol](docs/BOTS.md).
+
 ## 0.75.1 — 2026-11-12
 
 Fix shared tool-base builds passing bare Docker content IDs to `RD_BASE_IMAGE`. Bind each verified frozen image ID to a content-named local tag, verify the tag resolves to that ID, and use the tag for `FROM` in root, intermediate, reused and final recipe builds. Explicit Codex `base` mode uses the same conversion. Frozen image IDs, cache keys, recipe inputs and historical build records retain their meaning.

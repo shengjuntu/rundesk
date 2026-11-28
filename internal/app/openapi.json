@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "RunDesk Control API (RDCA)",
-    "version": "0.75.1",
+    "version": "0.76.0",
     "description": "RunDesk Control API（RDCA），RunDesk 自有的应用与管理契约；不依赖 HarnessRouter；附加 UHP /v1 入口共用任务核心，具体范围与限制见 docs/UHP.md，不声明完整规范兼容。/api/v1 为稳定入口；新增可选字段不改变既有语义。应用凭据绑定应用、实例、项目和 scopes；x-administrator-only 标识管理接口，x-application-scopes 标识应用所需权限。任务接收、执行终态和业务评测分开；事件保留后端原生载荷。独立 Kun 0.17.0 / worker 协议 16；Kun 与 Codex 的内部调试能力不同。0.61.0 起日常会话与应用任务仅接受 Codex，Kun 用于维护、轨迹问答及保留的研究 API；普通 Kun 提交返回 kun_maintenance_only。当前应用接入、错误、幂等及示例见 docs/API-V1.md。"
   },
   "servers": [
@@ -9147,6 +9147,629 @@
           "read"
         ],
         "description": "应用凭据还必须符合服务端的应用、专用配置和项目归属校验。"
+      }
+    },
+    "/bots": {
+      "get": {
+        "operationId": "get_bots",
+        "summary": "管理员查看所有应用的主动 Bot",
+        "parameters": [
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "description": "可选关联编号；响应回传有效编号，否则由服务器生成。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "持久化状态。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BotView"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "结构化错误。retryable=true 仅允许按相同操作与 Key 重试。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-administrator-only": true
+      }
+    },
+    "/applications/{appId}/bots": {
+      "get": {
+        "operationId": "get_applications_appId_bots",
+        "summary": "列出本应用的主动 Bot",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "description": "可选关联编号；响应回传有效编号，否则由服务器生成。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "持久化状态。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BotView"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "结构化错误。retryable=true 仅允许按相同操作与 Key 重试。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "application_not_found 表示应用未登记，bot_not_found 表示应用存在但该 Bot 尚未创建。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-administrator-only": false,
+        "x-application-scopes": [
+          "read"
+        ],
+        "description": "应用凭据须属于该应用并覆盖其默认实例及工作区；管理员也可以访问。写操作在 Bot 当前配置版本内去重。"
+      }
+    },
+    "/applications/{appId}/bots/{key}": {
+      "get": {
+        "operationId": "get_applications_appId_bots_key",
+        "summary": "读取 Bot 的使命、记忆、议程和行动",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "description": "可选关联编号；响应回传有效编号，否则由服务器生成。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "持久化状态。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "结构化错误。retryable=true 仅允许按相同操作与 Key 重试。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "application_not_found 表示应用未登记，bot_not_found 表示应用存在但该 Bot 尚未创建。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-administrator-only": false,
+        "x-application-scopes": [
+          "read"
+        ],
+        "description": "应用凭据须属于该应用并覆盖其默认实例及工作区；管理员也可以访问。写操作在 Bot 当前配置版本内去重。"
+      },
+      "put": {
+        "operationId": "put_applications_appId_bots_key",
+        "summary": "按配置版本更新使命与启停状态",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "description": "可选关联编号；响应回传有效编号，否则由服务器生成。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "持久化状态。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "结构化错误。retryable=true 仅允许按相同操作与 Key 重试。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "application_not_found 表示应用未登记，bot_not_found 表示应用存在但该 Bot 尚未创建。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "配置版本过期或请求与既有记录冲突。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-administrator-only": false,
+        "x-application-scopes": [
+          "read",
+          "run"
+        ],
+        "description": "应用凭据须属于该应用并覆盖其默认实例及工作区；管理员也可以访问。写操作在 Bot 当前配置版本内去重。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotConfigInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{appId}/bots/{key}/observations": {
+      "post": {
+        "operationId": "post_applications_appId_bots_key_observations",
+        "summary": "提交不可变的观察记录及感知覆盖范围",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "description": "可选关联编号；响应回传有效编号，否则由服务器生成。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "持久化状态。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "结构化错误。retryable=true 仅允许按相同操作与 Key 重试。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "application_not_found 表示应用未登记，bot_not_found 表示应用存在但该 Bot 尚未创建。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "配置版本过期或请求与既有记录冲突。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-administrator-only": false,
+        "x-application-scopes": [
+          "read",
+          "run"
+        ],
+        "description": "应用凭据须属于该应用并覆盖其默认实例及工作区；管理员也可以访问。写操作在 Bot 当前配置版本内去重。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotObserveInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{appId}/bots/{key}/step": {
+      "post": {
+        "operationId": "post_applications_appId_bots_key_step",
+        "summary": "推进仲裁并读取当前行动；无待执行行动时返回 null",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "description": "可选关联编号；响应回传有效编号，否则由服务器生成。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "持久化状态。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "结构化错误。retryable=true 仅允许按相同操作与 Key 重试。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "application_not_found 表示应用未登记，bot_not_found 表示应用存在但该 Bot 尚未创建。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "配置版本过期或请求与既有记录冲突。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-administrator-only": false,
+        "x-application-scopes": [
+          "read",
+          "run"
+        ],
+        "description": "应用凭据须属于该应用并覆盖其默认实例及工作区；管理员也可以访问。写操作在 Bot 当前配置版本内去重。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotStepInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{appId}/bots/{key}/results": {
+      "post": {
+        "operationId": "post_applications_appId_bots_key_results",
+        "summary": "按行动编号提交执行结果",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "description": "可选关联编号；响应回传有效编号，否则由服务器生成。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "持久化状态。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "结构化错误。retryable=true 仅允许按相同操作与 Key 重试。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "application_not_found 表示应用未登记，bot_not_found 表示应用存在但该 Bot 尚未创建。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "配置版本过期或请求与既有记录冲突。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-administrator-only": false,
+        "x-application-scopes": [
+          "read",
+          "run"
+        ],
+        "description": "应用凭据须属于该应用并覆盖其默认实例及工作区；管理员也可以访问。写操作在 Bot 当前配置版本内去重。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotResultInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/applications/{appId}/bots/{key}/feedback": {
+      "post": {
+        "operationId": "post_applications_appId_bots_key_feedback",
+        "summary": "按请求编号记录通知偏好",
+        "parameters": [
+          {
+            "name": "appId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Request-ID",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "description": "可选关联编号；响应回传有效编号，否则由服务器生成。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "持久化状态。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BotView"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "结构化错误。retryable=true 仅允许按相同操作与 Key 重试。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "application_not_found 表示应用未登记，bot_not_found 表示应用存在但该 Bot 尚未创建。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "配置版本过期或请求与既有记录冲突。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-administrator-only": false,
+        "x-application-scopes": [
+          "read",
+          "run"
+        ],
+        "description": "应用凭据须属于该应用并覆盖其默认实例及工作区；管理员也可以访问。写操作在 Bot 当前配置版本内去重。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotFeedbackInput"
+              }
+            }
+          }
+        }
       }
     },
     "/collaboration/config": {
@@ -42509,6 +43132,472 @@
         },
         "required": [
           "target"
+        ],
+        "additionalProperties": false
+      },
+      "BotConfigInput": {
+        "type": "object",
+        "properties": {
+          "mission": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "epoch": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "seed": {
+            "type": "object",
+            "properties": {
+              "judgment": {
+                "type": "string"
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {},
+                  "required": [],
+                  "additionalProperties": true
+                }
+              },
+              "nextQuestion": {
+                "type": "string"
+              },
+              "nextCheckAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "mission",
+          "epoch",
+          "enabled"
+        ],
+        "additionalProperties": false
+      },
+      "BotObservation": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "observedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "BotCoverage": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "complete",
+              "partial",
+              "unknown"
+            ]
+          },
+          "through": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "BotObserveInput": {
+        "type": "object",
+        "properties": {
+          "epoch": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotObservation"
+            }
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/BotCoverage"
+          }
+        },
+        "required": [
+          "epoch",
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "BotStepInput": {
+        "type": "object",
+        "properties": {
+          "epoch": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "requestId": {
+            "type": "string",
+            "description": "手动检查的稳定编号；普通轮询省略。"
+          }
+        },
+        "required": [
+          "epoch"
+        ],
+        "additionalProperties": false
+      },
+      "BotResultInput": {
+        "type": "object",
+        "properties": {
+          "epoch": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "actionId": {
+            "type": "string"
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "judgment": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": true
+            }
+          },
+          "nextQuestion": {
+            "type": "string"
+          },
+          "nextCheckAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "question": {
+                  "type": "string"
+                },
+                "dueAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "priority": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10
+                }
+              },
+              "required": [
+                "question"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/BotCoverage"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "epoch",
+          "actionId"
+        ],
+        "additionalProperties": false
+      },
+      "BotFeedbackInput": {
+        "type": "object",
+        "properties": {
+          "epoch": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "quieter",
+              "normal"
+            ]
+          }
+        },
+        "required": [
+          "epoch",
+          "requestId",
+          "kind"
+        ],
+        "additionalProperties": false
+      },
+      "BotAction": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "epoch": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "observe",
+              "investigate"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          },
+          "agendaId": {
+            "type": "string"
+          },
+          "materials": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotObservation"
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "basisIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "policy": {
+            "type": "string"
+          },
+          "coverageUncertain": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "epoch",
+          "kind",
+          "reason",
+          "question",
+          "materials",
+          "createdAt",
+          "policy"
+        ],
+        "additionalProperties": false
+      },
+      "BotRecord": {
+        "type": "object",
+        "properties": {
+          "epoch": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "evidenceRefs": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "actionId": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "changed": {
+            "type": "boolean"
+          },
+          "notify": {
+            "type": "boolean"
+          },
+          "judgment": {
+            "type": "string"
+          },
+          "error": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "epoch",
+          "actionId",
+          "kind",
+          "question",
+          "at",
+          "changed",
+          "notify"
+        ],
+        "additionalProperties": false
+      },
+      "BotView": {
+        "type": "object",
+        "properties": {
+          "appId": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "mission": {
+            "type": "string"
+          },
+          "epoch": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "judgment": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {},
+              "required": [],
+              "additionalProperties": true
+            }
+          },
+          "agenda": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "retryAt": {
+                  "type": "string"
+                },
+                "waitingForCoverage": {
+                  "type": "boolean"
+                },
+                "question": {
+                  "type": "string"
+                },
+                "dueAt": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "priority": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 10
+                }
+              },
+              "required": [
+                "id",
+                "question"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "coverage": {
+            "$ref": "#/components/schemas/BotCoverage"
+          },
+          "action": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BotAction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lastDecision": {
+            "type": "string"
+          },
+          "lastError": {
+            "type": "string"
+          },
+          "notify": {
+            "type": "boolean"
+          },
+          "quiet": {
+            "type": "boolean"
+          },
+          "blockedUntil": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BotRecord"
+            }
+          }
+        },
+        "required": [
+          "appId",
+          "key",
+          "mission",
+          "epoch",
+          "enabled",
+          "judgment",
+          "evidence",
+          "agenda",
+          "coverage",
+          "action",
+          "lastDecision",
+          "notify",
+          "quiet",
+          "updatedAt",
+          "history"
         ],
         "additionalProperties": false
       }

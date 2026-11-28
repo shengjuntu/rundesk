@@ -285,6 +285,7 @@ func (m *Manager) migrateApplications() error {
 	return nil
 }
 func (s *Server) applicationRoutes(mux *http.ServeMux) {
+	s.botRoutes(mux)
 	s.applicationProjectRoutes(mux)
 	s.applicationRuntimePresetRoutes(mux)
 	s.applicationConnectRoutes(mux)

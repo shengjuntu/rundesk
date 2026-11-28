@@ -164,6 +164,29 @@ func (s *Server) checkApplication(r *http.Request, k *ApplicationKey) error {
 		if len(p) < 3 || p[1] != k.AppID {
 			return forbidden()
 		}
+		if p[2] == "bots" {
+			// App-scoped bots belong to the registered app's default binding.
+			// Keys restricted to a different workspace or preset have no access.
+			binding, _, err := m.applicationPresetBinding(k.AppID, "")
+			if err != nil || !k.allowsProjectPreset(binding) {
+				return forbidden()
+			}
+			if method == "GET" && (len(p) == 3 || len(p) == 4) && k.scope("read") {
+				return nil
+			}
+			if k.scope("run") {
+				if method == "PUT" && len(p) == 4 {
+					return nil
+				}
+				if method == "POST" && len(p) == 5 {
+					switch p[4] {
+					case "observations", "step", "results", "feedback":
+						return nil
+					}
+				}
+			}
+			return forbidden()
+		}
 		if len(p) == 3 && p[2] == "runtime-presets" && method == "GET" && k.scope("read") {
 			return nil
 		}

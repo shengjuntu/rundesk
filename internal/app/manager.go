@@ -105,6 +105,8 @@ type handle struct {
 	configReads        map[configReadKey]*configReadFlight
 }
 type Manager struct {
+	botMu                sync.Mutex
+	botDrafting          map[string]bool
 	skillCheckMu         sync.Mutex
 	skillChecks          *skillCheckState
 	skillCenterMu        sync.Mutex
@@ -304,6 +306,8 @@ func New(data, codex string, demo bool) (*Manager, error) {
 			}
 		}
 	}()
+	m.wg.Add(1)
+	go m.botWakeLoop()
 	m.startSetupAutoRepairs()
 	m.wg.Add(1)
 	go m.configSnapshotLoop()

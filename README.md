@@ -8,6 +8,8 @@ RunDesk makes agent execution observable and usable by applications. Codex execu
 
 An **Agent Harness** is the runtime around a model: it manages context, the execution loop, tools, and runtime state. RunDesk connects applications and developers to that runtime. Skills, plugins, MCP services, and execution environments can be combined for each use case without imposing a fixed workflow.
 
+Persistent research bots can own a mission and follow-up questions across application sessions. [Bot setup and protocol](docs/BOTS.md)
+
 ## Three missions
 
 ### 1. Debug agents being deployed in real applications
@@ -46,7 +48,7 @@ Administrators can use the [Skill center](docs/SKILL-CENTER.md) to search ClawHu
 
 ## Current source version
 
-**RunDesk 0.75.1 source · external Kun 0.17.0 · worker protocol 16**
+**RunDesk 0.76.0 source · external Kun 0.17.0 · worker protocol 16**
 
 Version 0.75.1 fixes local Docker base references for BuildKit: verified content-named local tags are passed to `FROM`, while frozen records and cache identities keep the actual image IDs. Upgrade the host and retry failed builds; see [upgrading](docs/UPGRADING.md).
 
