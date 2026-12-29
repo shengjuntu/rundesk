@@ -1,5 +1,4 @@
-RunDesk 0.92.0
-RunDesk v0.92.0
+RunDesk v0.92.1 · 文档收敛版
 
 # RunDesk 文档 / Documentation
 
@@ -9,7 +8,9 @@ RunDesk 的三个使命：为 Agent 落地提供调试工作台、连接领域�
 
 了解宿主与 Kun 的进程边界可先看[运行架构](ARCHITECTURE.md#kun-runtime)。运行中检查任务可先看[实时跟随、暂停与历史快照](TRACE.md#trace-live)，再看[复验步骤](VALIDATION.md)。
 
-当前源码：**RunDesk 0.90.0 / 随包 Kun 0.19.0 / worker 协议 16**。新安装先进入[初始化](SETUP.md#首次初始化)；日常会话与应用[可选 Codex 或 Kun](AGENT-ENGINES.md)。专用 Kun 实例用于[内部维护](MAINTENANCE.md)与只读轨迹问答。配方声明引用的共享内容来自 `recipes/common/`，导出时物化为普通文件；操作见[下载源与配方文件](BUILD-SOURCES.md)及[升级说明](UPGRADING.md)。
+当前源码：**RunDesk 0.92.0 / 随包 Kun 0.19.0 / worker 协议 16**。
+
+本次文档收敛修订为 **v0.92.1**，仅整理文档和导航，不改变运行时。新安装先进入[初始化](SETUP.md#首次初始化)；日常会话与应用[可选 Codex 或 Kun](AGENT-ENGINES.md)。专用 Kun 实例用于[内部维护](MAINTENANCE.md)与只读轨迹问答。配方声明引用的共享内容来自 `recipes/common/`，导出时物化为普通文件；操作见[下载源与配方文件](BUILD-SOURCES.md)及[升级说明](UPGRADING.md)。
 
 ## 1. Agent 落地与调试 / Agent debugging
 

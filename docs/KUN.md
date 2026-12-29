@@ -1,6 +1,6 @@
 # Kun 运行与调试
 
-Kun 0.19.0 的[源码](../kun/)随 RunDesk 0.90.0 提供。宿主通过共享 SDK 启动独立的 JSONL worker，协议版本为 16。
+Kun 0.19.0 的[源码](../kun/)随 RunDesk 0.92.0 提供。宿主通过共享 SDK 启动独立的 JSONL worker，协议版本为 16。
 
 普通会话和应用接入见[双引擎使用指南](AGENT-ENGINES.md)。普通 Kun 实例有自己的模型和权限配置，维护助手仍单独启用。
 

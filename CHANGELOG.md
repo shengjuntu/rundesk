@@ -1,13 +1,17 @@
 # Changelog
 
+## v0.92.1 — documentation consolidation
+
+- Rewrote the English and Chinese README around the control plane, trace and evidence model, application integration, and explicit Codex/Kun boundaries.
+- Unified current documentation references to RunDesk 0.92.0, Kun 0.19.0, and worker protocol 16.
+- Added the core architecture diagram and the Codex/Kun capability matrix.
+- Runtime code, API contracts, worker protocol, and executables are unchanged.
+
 ## v0.92.0
 
 - 30 项引擎评测改为逐案例、可恢复的完整批次执行。
 - Kun 增加小型 Qwen 的紧凑工具目录、精确输出提示、只读工具参数修复和内容工具调用兼容。
 - 评测报告保留单项超时和失败，不再因为一个案例中断整个批次。
-
-## v0.92.0
-
 - 发布 30 项固定引擎评测基准，支持从界面载入并保存不可变任务集。
 - 任务集上限从 20 提升到 30，OpenAPI、校验和浏览器编辑器保持一致。
 - Kun 对 Qwen3 本地 Chat Completions 显式关闭思维模式，减少空完成失败。

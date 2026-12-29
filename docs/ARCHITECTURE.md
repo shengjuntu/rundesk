@@ -2,11 +2,24 @@
 
 RunDesk 向应用提供持久任务与可检查的 Agent 执行过程。日常会话和任务按所选实例交给 Codex 或 Kun，维护和轨迹追问由专用 Kun 实例执行。模型 Provider、Kun 内部循环策略和操作系统执行环境分别建模。
 
+## 核心架构
+
+```mermaid
+flowchart TD
+    A["应用与 WebUI"] --> B["RunDesk 控制层"]
+    B --> C["任务、权限、资源与队列"]
+    C --> D["Codex 适配器"]
+    C --> E["Kun 独立 Worker"]
+    B --> F["轨迹与证据查询"]
+```
+
+RunDesk 控制层负责任务准入、授权、队列、资源绑定、宿主事件和证据查询。Codex 与 Kun 保留各自的执行循环。Kun 通过 `kun/sdk` 和 JSONL worker 协议 16 以独立进程运行。宿主 journal 与 worker journal 分开保存，恢复时保留未知结果和对账边界。
+
 平台保持独立，自身接口命名为 **RunDesk Control API（RDCA）**，入口为 `/api/v1`。本源码包也提供固定 UHP `2026-10-19` 的 `/v1` 入口，与 RDCA 复用任务、资源、权限和调试核心，不依赖 HarnessRouter。已实现的入口不等于完整协议兼容；具体覆盖与后端限制见 [UHP 服务](UHP.md) 和 [API 定位与兼容计划](ARCHITECTURE.md#api-position)。
 
 <a id="kun-runtime"></a>
 
-## v0.90.0 的运行架构
+## v0.92.0 的运行架构
 
 RunDesk 和 Kun 存放在同一仓库。一次构建生成两个可执行文件。宿主负责选择后端、核准请求和记录证据，Kun 在独立进程中执行模型与工具循环。一个会话对应一个已加载的 worker，空闲回收后仍可从宿主查看历史记录。
 
