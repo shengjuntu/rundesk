@@ -36,7 +36,7 @@ func (h HarnessConfig) Normalized() HarnessConfig {
 
 func (h HarnessConfig) Validate() error {
 	h = h.Normalized()
-	if h.Memory != "full-history-v1" || h.Action != "schema-action-v1" || h.Capability != "fixed-catalog-v1" {
+	if (h.Memory != "full-history-v1" && h.Memory != "bounded-history-v1") || h.Action != "schema-action-v1" || h.Capability != "fixed-catalog-v1" {
 		return fmt.Errorf("unsupported Kun module composition")
 	}
 	if (h.LoopPolicy == "tool-loop-v1" && h.Planning == "no-explicit-plan-v1") ||

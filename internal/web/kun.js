@@ -5,15 +5,29 @@ function kunModelFields(config = {}) {
   const write = el("input",{id:"kun-write",type:"checkbox",checked:!!config.allowWrite});
   const steps = el("input",{type:"number",min:1,max:100,value:config.maxSteps||20,required:true});
   const timeout = el("input",{type:"number",min:1,max:600,value:config.timeoutSeconds||120,required:true});
+  const fresh = config.kind !== "kun";
+  const bounded = el("input",{id:"kun-bounded-history",type:"checkbox",checked:fresh||config.harness?.memory==="bounded-history-v1"});
+  const bytes = el("input",{id:"kun-context-bytes",type:"number",min:16,max:2048,step:1/1024,required:true,value:(config.budget?.maxContextBytes||262144)/1024,disabled:!bounded.checked});
+  const repeats = el("input",{id:"kun-repeated-reads",type:"number",min:0,max:100,required:true,value:config.budget?.maxRepeatedReads??(fresh?4:0)});
+  bounded.onchange=()=>{bytes.disabled=!bounded.checked;};
+  repeats.oninput=()=>repeats.setCustomValidity(Number(repeats.value)===1?rdText("请输入 0 或 2 至 100。"):"");
   const fields = el("fieldset",{class:"kun-engine-fields"},
     el("label",{},rdText("模型服务地址（OpenAI 兼容）"),endpoint),
     el("label",{},rdText("模型名称"),model),
     el("label",{},rdText("密钥环境变量名（可选）"),env),
     el("p",{class:"help"},rdText("只填 RunDesk 服务进程可读取的变量名，请勿粘贴密钥。")),
     el("label",{class:"key-choice"},write,rdText("允许 Kun 写入工作区文件")),
-    el("details",{},el("summary",{},rdText("执行限制")),el("label",{},rdText("最大步数"),steps),el("label",{},rdText("请求超时（秒）"),timeout)),
+    el("details",{},el("summary",{},rdText("执行限制")),el("label",{},rdText("最大步数"),steps),el("label",{},rdText("请求超时（秒）"),timeout),
+      el("label",{class:"key-choice"},bounded,rdText("精简历史与重复读取结果")),
+      el("label",{},rdText("单次请求上限（KiB）"),bytes),
+      el("p",{class:"help"},rdText("优先保留当前输入和最新一批工具结果。仍超限时停止，完整读取结果可在轨迹中查看。")),
+      el("label",{},rdText("连续相同读取次数上限"),repeats),
+      el("p",{class:"help"},rdText("连续单次读取的参数和结果都相同时停止。填 0 关闭，或填 2 至 100。"))),
     el("p",{class:"help"},rdText("Kun 在本机运行，支持文本和工具调用。")+(config.allowBash?rdText(" 此实例已开启主机 Bash。"):rdText(" Bash 已关闭。"))));
-  return {fields,value:()=>({...config,kind:"kun",endpoint:endpoint.value.trim(),model:model.value.trim(),apiKeyEnv:env.value.trim(),allowWrite:write.checked,maxSteps:Number(steps.value),timeoutSeconds:Number(timeout.value)})};
+  return {fields,value:()=>({...config,kind:"kun",
+    harness:{...config.harness,memory:bounded.checked?"bounded-history-v1":"full-history-v1"},
+    budget:{...config.budget,maxContextBytes:bounded.checked?Number(bytes.value)*1024:0,maxRepeatedReads:Number(repeats.value)},
+    endpoint:endpoint.value.trim(),model:model.value.trim(),apiKeyEnv:env.value.trim(),allowWrite:write.checked,maxSteps:Number(steps.value),timeoutSeconds:Number(timeout.value)})};
 }
 
 function editKunInstance(current, onSaved) {

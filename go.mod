@@ -17,7 +17,7 @@ require (
 	modernc.org/memory v1.12.1 // indirect
 )
 
-require github.com/your-org/kun/sdk v0.17.0
+require github.com/your-org/kun/sdk v0.18.0
 
 require github.com/pelletier/go-toml/v2 v2.2.4
 

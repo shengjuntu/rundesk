@@ -3,10 +3,10 @@ package app
 import (
 	"context"
 	"fmt"
-	kc "github.com/your-org/kun/sdk/client"
-	p "github.com/your-org/kun/sdk/protocol"
 	"github.com/shengjuntu/rundesk/internal/resource"
 	"github.com/shengjuntu/rundesk/internal/store"
+	kc "github.com/your-org/kun/sdk/client"
+	p "github.com/your-org/kun/sdk/protocol"
 	"os"
 	"path/filepath"
 	"time"
@@ -128,6 +128,19 @@ func (b kunBackend) Run(run RuntimeRun) {
 	}
 	info := client.Info()
 	_ = b.journal.RecordRuntime(s.ID, RuntimeStatus{ID: s.ID, InstanceID: s.InstanceID, WorkspaceID: s.WorkspaceID, ConnectionID: fmt.Sprint(client.PID()), ExecutionMode: "local", Live: true, ConnectedAt: store.Now(), Notices: []RuntimeNotice{}, UserAgent: "Kun/" + info.EngineVersion, Effective: map[string]any{"runtimeKind": "kun", "engineVersion": info.EngineVersion, "protocolVersion": info.ProtocolVersion, "capabilities": info.Capabilities, "model": cfg.Model, "endpoint": cfg.Endpoint, "allowWrite": cfg.AllowWrite, "allowBash": cfg.AllowBash, "bashApproval": cfg.BashApproval}})
+	if start.Config.Harness.Memory == "bounded-history-v1" || start.Config.Budget.MaxRepeatedReads > 0 {
+		var required []string
+		if start.Config.Harness.Memory == "bounded-history-v1" {
+			required = append(required, "boundedHistory")
+		}
+		if start.Config.Budget.MaxRepeatedReads > 0 {
+			required = append(required, "repeatedReadGuard")
+		}
+		if err := client.RequireCapabilities(required...); err != nil {
+			b.state.Finish(s.ID, "failed", "当前 Kun 缺少所选执行策略，请使用随包 Kun 或关闭对应策略。"+err.Error())
+			return
+		}
+	}
 	if start.Diagnostic != nil {
 		if err := client.RequireCapabilities("diagnosticProvider"); err != nil {
 			b.state.Finish(s.ID, "failed", "Kun 诊断需要支持 diagnosticProvider 的独立引擎："+err.Error())

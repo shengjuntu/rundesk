@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise unchanged 0.16 journals through two real Kun JSONL worker binaries.
+"""Exercise unchanged 0.16/0.17 journals through two real Kun JSONL worker binaries.
 
 Only the local model HTTP endpoint is a fixture. No journal/manifest/database is
 modified by this test. The same data and workspace paths are passed to both
@@ -148,7 +148,8 @@ def execute(old, new):
             old_worker = Worker(old, data)
             try:
                 old_hello = old_worker.call("hello")
-                assert old_hello["engineVersion"] == "0.16.0", old_hello
+                old_version = old_hello["engineVersion"]
+                assert old_version in ("0.16.0", "0.17.0"), old_hello
                 old_worker.call("start", start)
                 old_worker.wait("paused", lambda state: state["phase"] == "before_model")
                 old_worker.control("step")
@@ -156,7 +157,7 @@ def execute(old, new):
                 old_worker.control("step")
                 legacy_safe = old_worker.wait("paused", lambda state: len(state.get("pending", [])) == 1)
                 assert len(model_requests) == 1, model_requests
-                assert legacy_safe["manifest"]["engineVersion"] == "0.16.0", legacy_safe
+                assert legacy_safe["manifest"]["engineVersion"] == old_version, legacy_safe
                 assert (workspace / "first.txt").read_text() == "legacy write"
                 assert not (workspace / "second.txt").exists()
             finally:
@@ -166,17 +167,17 @@ def execute(old, new):
             new_worker = Worker(new, data)
             try:
                 new_hello = new_worker.call("hello")
-                assert new_hello["engineVersion"] == "0.17.0", new_hello
+                assert new_hello["engineVersion"] == "0.18.0", new_hello
                 opened = new_worker.call("state")
                 assert opened["runId"] == start["runId"] and opened["status"] == "interrupted", opened
-                assert opened["manifest"]["engineVersion"] == "0.16.0", opened
+                assert opened["manifest"]["engineVersion"] == old_version, opened
                 assert len(model_requests) == 1, "opening journal unexpectedly called model"
                 points = new_worker.call("fork.points", {"offset": 0, "limit": 50})
                 assert points["items"], points
                 selection = dict(points["selection"])
                 selection["sequence"] = points["items"][-1]["sequence"]
                 bundle = new_worker.call("fork.export", {"selection": selection, "mode": "hybrid"})
-                assert bundle["state"]["manifest"]["engineVersion"] == "0.16.0", bundle
+                assert bundle["state"]["manifest"]["engineVersion"] == old_version, bundle
                 checkpoint = new_worker.call("checkpoint", start)
                 assert checkpoint["eligible"] and checkpoint["reason"] == "safe_checkpoint", checkpoint
                 assert checkpoint["pending"] == 1, checkpoint
@@ -232,7 +233,7 @@ def main():
     parser.add_argument("--old", type=pathlib.Path, required=True)
     parser.add_argument("--new", type=pathlib.Path, required=True)
     parser.add_argument("--output", type=pathlib.Path,
-                        default=pathlib.Path(__file__).resolve().parents[1] / "docs/legacy-binary-compat-0.17.json")
+                        default=pathlib.Path(__file__).resolve().parents[1] / "docs/legacy-binary-compat-0.18.json")
     args = parser.parse_args()
     old, new = args.old.resolve(), args.new.resolve()
     report = {"schemaVersion": 1, "oldBinary": str(old), "newBinary": str(new),

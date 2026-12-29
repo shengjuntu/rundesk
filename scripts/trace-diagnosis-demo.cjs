@@ -18,7 +18,7 @@ function setup(fixture){
  window.toast=e=>fixtureErrors.push(String(e));
  window.safe=async fn=>{try{return await fn();}catch(e){toast(e);}};
  window.button=(txt,fn,cls='')=>el('button',{class:cls,type:'button',onclick:()=>safe(fn)},txt);
- const session={id:fixture.id,title:'RunDesk v0.88.0 · 周报导出与复验 · 离线模拟数据',runtimeKind:'codex',status:'completed',workspaceId:'demo'};
+ const session={id:fixture.id,title:'RunDesk v0.89.0 · 周报导出与复验 · 离线模拟数据',runtimeKind:'codex',status:'completed',workspaceId:'demo'};
  window.state={sessions:[session],session};
  window.demoRequests=[];
  window.api=async(route,options={})=>{
@@ -73,7 +73,7 @@ function html(){
  const program=scripts+'\n;('+setup.toString()+')('+json+');';
  return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
  '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; connect-src \'none\'">'+
- '<title>RunDesk 0.88.0 · 智能诊断</title><style>'+styles+
+ '<title>RunDesk 0.89.0 · 智能诊断</title><style>'+styles+
  '\n.debug-workbench [hidden],.debug-run-execution{display:none!important}.debug-workbench .dialog-head,.debug-heading-actions{flex-wrap:wrap}#welcome{max-width:640px;margin:12vh auto;padding:24px}</style></head>'+
  '<body><main id="welcome"><h1>运行轨迹 · 智能诊断</h1><p>离线示例使用两轮模拟记录。诊断结果由 RunDesk 的只读查询生成。</p><button id="again">打开诊断</button></main><script>'+
  program.replace(/<\/script/gi,'<\\/script')+'</script></body></html>';

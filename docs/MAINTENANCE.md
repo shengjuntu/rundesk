@@ -1,6 +1,6 @@
 # 内部维护 / Internal maintenance
 
-RunDesk 0.88.0 将维护权限绑定到专用身份和工作区。普通实例可[选择 Codex 或 Kun](AGENT-ENGINES.md)。
+RunDesk 0.89.0 将维护权限绑定到专用身份和工作区。普通实例可[选择 Codex 或 Kun](AGENT-ENGINES.md)。
 
 ## 当前分工
 

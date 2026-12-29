@@ -60,7 +60,9 @@ Administrators can use the [Skill center](docs/SKILL-CENTER.md) to search ClawHu
 
 ## Current source version
 
-**RunDesk 0.88.0 · bundled Kun 0.17.0 · worker protocol 16**
+**RunDesk 0.89.0 · bundled Kun 0.18.0 · worker protocol 16**
+
+New Kun instances created in the web UI limit model requests to 256 KiB and stop after four identical consecutive single reads. Existing instances keep their current behavior. See the [engine review and reproducible measurements](docs/KUN-ENGINE-REVIEW.md).
 
 The [Kun engine](kun/README.md) now builds from this repository. RunDesk owns the queue, permissions and event history. Each loaded Kun session uses a separate worker with its own execution journal. Both modules use [one SDK](kun/sdk). See [runtime architecture](docs/ARCHITECTURE.md#kun-runtime).
 

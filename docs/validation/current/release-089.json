@@ -1,24 +1,176 @@
 {
-  "version": "0.88.0",
+  "version": "0.89.0",
   "date": "2026-12-29",
   "status": "passed",
-  "scope": "Select Codex or Kun for new conversations and application tasks. Exercise worker routing, tenancy, queue, event history, packaged UI and upgrade compatibility.",
+  "scope": "Bound ordinary Kun model request sizes and detect identical consecutive successful reads. Verify opt-in compatibility, worker routing, trace evidence, packaged UI and upgrade compatibility.",
   "productionReadiness": "not assessed",
   "baseline": {
-    "version": "0.87.0",
-    "commit": "8b994b2ba077c0bea80af33074cb17d478f793ea",
-    "sourceSha256": "47fc24554d3055b348eab1b6b777818b0a1eec159b50cabb3668c819fe4e23cb"
+    "version": "0.88.0",
+    "commit": "e3c70db4445d605bcbef342f7a984721b73955bd",
+    "sourceSha256": "c8d5ad4b58c4168c485e3ecc4312157e5f6f0383226618175876baf4fcd78cf8"
   },
   "kun": {
-    "version": "0.17.0",
+    "version": "0.18.0",
     "protocol": 16,
-    "sourceManifestSha256": "6380b5c4b5b69ef7828843fe6dc9d3665e39b3b869af0575cf7463159e6cad42",
     "sharedSDK": "kun/sdk",
-    "unchangedSources": [
-      "cmd",
-      "internal",
-      "sdk"
+    "capabilities": [
+      "boundedHistory",
+      "repeatedReadGuard"
     ]
+  },
+  "contextBenchmark": {
+    "threeReads": {
+      "baseline": {
+        "worker": "0.17.0",
+        "status": "completed",
+        "stopReason": null,
+        "modelCalls": 4,
+        "requestBytes": [
+          1698,
+          34673,
+          67648,
+          100623
+        ],
+        "totalBytes": 204642
+      },
+      "newLegacyMode": {
+        "worker": "0.18.0",
+        "status": "completed",
+        "stopReason": null,
+        "modelCalls": 4,
+        "requestBytes": [
+          1698,
+          34673,
+          67648,
+          100623
+        ],
+        "totalBytes": 204642
+      },
+      "bounded": {
+        "worker": "0.18.0",
+        "status": "completed",
+        "stopReason": null,
+        "modelCalls": 4,
+        "requestBytes": [
+          1698,
+          34673,
+          34970,
+          35267
+        ],
+        "totalBytes": 106608
+      },
+      "bytesReductionPercent": 47.91
+    },
+    "loop": {
+      "baseline": {
+        "worker": "0.17.0",
+        "status": "failed",
+        "stopReason": "model_calls",
+        "modelCalls": 8,
+        "requestBytes": [
+          1698,
+          34673,
+          67648,
+          100623,
+          133598,
+          166573,
+          199548,
+          232523
+        ],
+        "totalBytes": 936884
+      },
+      "newLegacyMode": {
+        "worker": "0.18.0",
+        "status": "failed",
+        "stopReason": "model_calls",
+        "modelCalls": 8,
+        "requestBytes": [
+          1698,
+          34673,
+          67648,
+          100623,
+          133598,
+          166573,
+          199548,
+          232523
+        ],
+        "totalBytes": 936884
+      },
+      "bounded": {
+        "worker": "0.18.0",
+        "status": "failed",
+        "stopReason": "repeated_reads",
+        "modelCalls": 4,
+        "requestBytes": [
+          1698,
+          34673,
+          34970,
+          35267
+        ],
+        "totalBytes": 106608
+      },
+      "bytesReductionPercent": 88.62
+    },
+    "history": {
+      "baseline": {
+        "worker": "0.17.0",
+        "status": "completed",
+        "stopReason": null,
+        "modelCalls": 10,
+        "requestBytes": [
+          34459,
+          67301,
+          100143,
+          132985,
+          165827,
+          198669,
+          231511,
+          264353,
+          297195,
+          330037
+        ],
+        "totalBytes": 1822480
+      },
+      "newLegacyMode": {
+        "worker": "0.18.0",
+        "status": "completed",
+        "stopReason": null,
+        "modelCalls": 10,
+        "requestBytes": [
+          34459,
+          67301,
+          100143,
+          132985,
+          165827,
+          198669,
+          231511,
+          264353,
+          297195,
+          330037
+        ],
+        "totalBytes": 1822480
+      },
+      "bounded": {
+        "worker": "0.18.0",
+        "status": "completed",
+        "stopReason": null,
+        "modelCalls": 10,
+        "requestBytes": [
+          34459,
+          67301,
+          100143,
+          132985,
+          165827,
+          198669,
+          231511,
+          231596,
+          231596,
+          231596
+        ],
+        "totalBytes": 1625683
+      },
+      "bytesReductionPercent": 10.8
+    }
   },
   "environment": {
     "host": "Linux amd64",
@@ -29,6 +181,15 @@
     "python": "3.12.16"
   },
   "checks": [
+    {
+      "id": "Kun bounded context",
+      "status": "passed",
+      "scripts": [
+        "kun/scripts/context-benchmark.py",
+        "kun/scripts/legacy-compat-smoke.py"
+      ],
+      "scope": "Compared 0.17.0 to 0.18.0 with and without the UI defaults in three loopback fixtures. Measured serialized model requests, not tokens or model quality. Verified interrupted 0.17.0 journal, fork preview, resume, and prevention of duplicate writes with a real worker."
+    },
     {
       "id": "Conversation and application selection",
       "status": "passed",
@@ -50,16 +211,16 @@
         "host": {
           "passed": 1319,
           "skipped": [
+            "TestLiveOfficialValidationAndResultProtocol",
             "TestLivePublicSearch",
             "TestLiveImmutableDownloads",
-            "TestLiveOfficialValidationAndResultProtocol",
             "TestSkillCenterLiveSkillSpector",
             "TestSkillDiagnosticCanaryMatchesRealSkillUpValidation",
             "TestSkillDiagnosticLiveSkillSpector"
           ]
         },
         "kun": {
-          "passed": 172,
+          "passed": 180,
           "skipped": []
         },
         "sdk": {
@@ -116,7 +277,7 @@
         "scripts/trace-topology-ui-test.cjs",
         "scripts/unified-debug-ui-test.cjs"
       ],
-      "scope": "Checked the real packaged worker and UI at desktop and mobile widths, ordinary Kun configuration and selection, latest reply, two turns, application registration, Codex default to Kun preset, task submission, isolated setup and diagnostic links. Reopened disposable sessions from 0.83.0, 0.84.0, 0.85.0, 0.86.0 and 0.87.0 with the 0.88.0 package. Verified history, cutoff and artifacts."
+      "scope": "Checked the real packaged worker and UI at desktop and mobile widths, ordinary Kun configuration and selection, latest reply, two turns, application registration, Codex default to Kun preset, task submission, isolated setup and diagnostic links. Reopened disposable sessions from 0.83.0, 0.84.0, 0.85.0, 0.86.0, 0.87.0 and 0.88.0 with the 0.89.0 package. Verified history, cutoff and artifacts."
     },
     {
       "id": "Python source and packaging checks",
@@ -153,8 +314,8 @@
     }
   ],
   "sha256": {
-    "rundesk-v0.88.0-linux-amd64.zip": "9bf1296e91c3ae85ea55799ecb7600e2383747063d3e602cb0eafbd7c82180e1",
-    "rundesk-v0.88.0-windows-amd64.zip": "aba8f80ff525fb957864e93bf3c34e5f83056e70d2066bfc7f54bd3d90566945"
+    "rundesk-v0.89.0-linux-amd64.zip": "4b9f2a22b2491bd1baedef401e5244ddc7964a948fdbf740c19007994254c319",
+    "rundesk-v0.89.0-windows-amd64.zip": "6b0c33b6df8fd724a7c144eafce7c5639415c34777f58fe89733e847978848ad"
   },
   "notRun": [
     "Real Codex or remote model providers",

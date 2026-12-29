@@ -2463,5 +2463,18 @@
   "本机 Kun": "Local Kun",
   "可添加多个预设。新预设使用独立工作区，保留应用默认环境。": "Add presets with separate workspaces. The default application environment stays unchanged.",
   "可先创建本机 Kun 实例，或在构建中心准备 Codex 镜像。": "Create a local Kun instance or prepare a Codex image in Build Center.",
-  "请检查 Kun 运行环境与模型设置。": "Check the Kun worker and model settings."
+  "请检查 Kun 运行环境与模型设置。": "Check the Kun worker and model settings.",
+  "请输入 0 或 2 至 100。": "Enter 0 or a value from 2 to 100.",
+  "精简历史与重复读取结果": "Compact history and repeated reads",
+  "单次请求上限（KiB）": "Request limit (KiB)",
+  "优先保留当前输入和最新一批工具结果。仍超限时停止，完整读取结果可在轨迹中查看。": "Keep the current input and latest tool batch. Stop if the request still exceeds the limit. The trace retains full read results.",
+  "连续相同读取次数上限": "Consecutive identical read limit",
+  "连续单次读取的参数和结果都相同时停止。填 0 关闭，或填 2 至 100。": "Stop after consecutive single reads with identical arguments and results. Enter 0 to disable or 2 to 100.",
+  "连续相同读取": "Consecutive identical reads",
+  "请求上限（字节）": "Request limit (bytes)",
+  "精简前字节数": "Bytes before compaction",
+  "本步节省字节数": "Bytes saved this step",
+  "合并重复读取": "Duplicate reads merged",
+  "缩短旧读取": "Older reads shortened",
+  "本轮移除历史消息": "Prior messages removed this turn"
 }

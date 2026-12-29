@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.89.0 — 2026-12-29
+
+- Added bounded model requests and a consecutive identical read guard for ordinary runs in Kun and SDK 0.18.0. Retained protocol 16 and the legacy defaults for existing configurations.
+- Added controls to the conversation and application forms, capability checks for external workers and read metrics in the debugger.
+- Preserved prior checkpoint inspection and fork selection. Added a reproducible script comparing serialized requests with Kun 0.17.0.
+
 ## 0.88.0 — 2026-12-29
 
 - Enabled Codex and Kun in ordinary workspaces, queued tasks and authorized application bindings. Added a new-conversation picker, local Kun editor, dedicated application presets and project workspaces.

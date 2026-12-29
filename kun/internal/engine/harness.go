@@ -12,6 +12,9 @@ func configuredModules(c p.Config) (modules, error) {
 		return modules{}, err
 	}
 	m := defaultModules()
+	if c.Harness.Normalized().Memory == "bounded-history-v1" {
+		m.memory = boundedMemory{}
+	}
 	if c.Harness.Normalized().LoopPolicy == "plan-act-v1" {
 		m.policy, m.planning = planAct{}, explicitPlan{}
 	}

@@ -26,7 +26,7 @@ func TestProtocolHandshakeAndVersionRejection(t *testing.T) {
 	_ = decoder.Decode(&first)
 	_ = decoder.Decode(&second)
 	var hello p.Hello
-	if err = json.Unmarshal(second.Result, &hello); err != nil || hello.Engine != "kun" || hello.EngineVersion != "0.17.0" || hello.ProtocolVersion != 16 || !hello.Capabilities["diagnosticProvider"] || !hello.Capabilities["control"] || !hello.Capabilities["events"] {
+	if err = json.Unmarshal(second.Result, &hello); err != nil || hello.Engine != "kun" || hello.EngineVersion != "0.18.0" || hello.ProtocolVersion != 16 || !hello.Capabilities["boundedHistory"] || !hello.Capabilities["repeatedReadGuard"] || !hello.Capabilities["diagnosticProvider"] || !hello.Capabilities["control"] || !hello.Capabilities["events"] {
 		t.Fatal("incorrect engine identity", hello, err)
 	}
 	if first.Error == "" || second.Error != "" || !bytes.Contains(second.Result, []byte(`"resumeCheckpoint":true`)) {

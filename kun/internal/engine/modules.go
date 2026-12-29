@@ -39,9 +39,10 @@ func (openAIProvider) Complete(ctx context.Context, s p.State, key string) (comp
 }
 
 type ContextBundle struct {
-	Messages []p.Message
-	Tools    []json.RawMessage
-	Bytes    int
+	Messages                                      []p.Message
+	Tools                                         []json.RawMessage
+	Bytes                                         int
+	OriginalBytes, Limit, Deduplicated, Shortened int
 }
 type toolIntent struct {
 	Name       string

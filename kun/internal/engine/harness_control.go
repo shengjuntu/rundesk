@@ -71,6 +71,9 @@ func (e *Engine) setHarnessLocked(c p.Control) (map[string]any, error) {
 		return nil, fmt.Errorf("set_harness requires a composition and a reason of 1–2048 characters, without tool IDs or steer text")
 	}
 	h := c.Harness.Normalized()
+	if c.Harness.Memory == "" {
+		h.Memory = s.Harness.Modules["memory"].ID
+	}
 	cfg := s.Config
 	cfg.Harness = h
 	m, err := configuredModules(cfg)

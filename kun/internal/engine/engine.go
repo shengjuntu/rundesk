@@ -326,6 +326,9 @@ func (e *Engine) Start(in p.Start) (out p.State, startErr error) {
 		}
 		e.state.MCP = append(e.state.MCP, p.MCPStatus{Name: spec.Name, Revision: spec.Revision, Transport: transport, Status: "pending"})
 	}
+	if in.Config.Harness.Memory == "bounded-history-v1" && ordinaryContext(e.state) {
+		trimConversation(&e.state, true)
+	}
 	if len(p.JSON(e.state)) > 2<<20 {
 		e.state = previousState
 		return p.State{}, fmt.Errorf("context exceeds 2 MiB; start a new session")
@@ -336,7 +339,7 @@ func (e *Engine) Start(in p.Start) (out p.State, startErr error) {
 		return p.State{}, err
 	}
 	e.state.WorkspaceFixture = fixture
-	started := map[string]any{"harness": e.state.Harness, "previousHarness": previousState.Harness, "config": in.Config, "skills": in.Skills, "mcp": e.state.MCP, "approvalPolicy": in.ApprovalPolicy}
+	started := map[string]any{"historyMessagesDropped": e.state.Budget.HistoryMessagesDropped, "harness": e.state.Harness, "previousHarness": previousState.Harness, "config": in.Config, "skills": in.Skills, "mcp": e.state.MCP, "approvalPolicy": in.ApprovalPolicy}
 	if fixture != nil {
 		started["workspaceFixture"] = fixture
 	}
@@ -512,6 +515,7 @@ func (e *Engine) applyQueued(phase string, terminal bool) error {
 			if err := e.fastFallback("user_steer"); err != nil {
 				return err
 			}
+			resetReadStreak(&e.state.Budget)
 			e.state.Messages = append(e.state.Messages, p.Message{Role: "user", Content: c.Text})
 		}
 		receipt := p.Receipt{RequestID: c.RequestID, Status: "applied", Revision: e.state.Revision + 1}

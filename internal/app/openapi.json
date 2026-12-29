@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "RunDesk Control API (RDCA)",
-    "version": "0.88.0",
-    "description": "RunDesk Control API（RDCA），RunDesk 自有的应用与管理契约；不依赖 HarnessRouter；附加 UHP /v1 入口共用任务核心，具体范围与限制见 docs/UHP.md，不声明完整规范兼容。/api/v1 为稳定入口；新增可选字段不改变既有语义。应用凭据绑定应用、实例、项目和 scopes；x-administrator-only 标识管理接口，x-application-scopes 标识应用所需权限。任务接收、执行终态和业务评测分开；事件保留后端原生载荷。独立 Kun 0.17.0 / worker 协议 16；Kun 与 Codex 的内部调试能力不同。0.88.0 起可按 instanceId 选择 Codex 或 Kun，应用按授权绑定或 presetId 路由。setup-kun 与维护工作区保留专用。当前应用接入、错误、幂等及示例见 docs/API-V1.md。"
+    "version": "0.89.0",
+    "description": "RunDesk Control API（RDCA），RunDesk 自有的应用与管理契约；不依赖 HarnessRouter；附加 UHP /v1 入口共用任务核心，具体范围与限制见 docs/UHP.md，不声明完整规范兼容。/api/v1 为稳定入口；新增可选字段不改变既有语义。应用凭据绑定应用、实例、项目和 scopes；x-administrator-only 标识管理接口，x-application-scopes 标识应用所需权限。任务接收、执行终态和业务评测分开；事件保留后端原生载荷。独立 Kun 0.18.0 / worker 协议 16；Kun 与 Codex 的内部调试能力不同。0.88.0 起可按 instanceId 选择 Codex 或 Kun，应用按授权绑定或 presetId 路由。setup-kun 与维护工作区保留专用。当前应用接入、错误、幂等及示例见 docs/API-V1.md。"
   },
   "servers": [
     {
@@ -31938,6 +31938,34 @@
       "KunBudgetLimits": {
         "type": "object",
         "properties": {
+          "maxContextBytes": {
+            "oneOf": [
+              {
+                "const": 0
+              },
+              {
+                "type": "integer",
+                "minimum": 16384,
+                "maximum": 2097152
+              }
+            ],
+            "default": 0,
+            "description": "Ordinary bounded-history-v1 request JSON bytes. Zero selects 262144."
+          },
+          "maxRepeatedReads": {
+            "oneOf": [
+              {
+                "const": 0
+              },
+              {
+                "type": "integer",
+                "minimum": 2,
+                "maximum": 100
+              }
+            ],
+            "default": 0,
+            "description": "Stop before the next model call after this many consecutive identical single reads. Zero disables."
+          },
           "maxToolCalls": {
             "type": "integer",
             "minimum": 0,
@@ -31970,6 +31998,18 @@
       "KunBudgetUsage": {
         "type": "object",
         "properties": {
+          "historyMessagesDropped": {
+            "type": "integer"
+          },
+          "historyMessagesRetained": {
+            "type": "integer"
+          },
+          "lastReadSignature": {
+            "type": "string"
+          },
+          "repeatedReads": {
+            "type": "integer"
+          },
           "toolCalls": {
             "type": "integer"
           },
@@ -32380,7 +32420,8 @@
           "memory": {
             "type": "string",
             "enum": [
-              "full-history-v1"
+              "full-history-v1",
+              "bounded-history-v1"
             ]
           },
           "planning": {

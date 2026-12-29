@@ -56,6 +56,8 @@ func budgetReason(s p.State, next string) string {
 		reason = "token_usage_unknown"
 	case c.MaxTotalTokens > 0 && b.ReportedTokens >= c.MaxTotalTokens:
 		reason = "reported_token_threshold"
+	case next == "model" && ordinaryContext(s) && c.MaxRepeatedReads > 0 && b.RepeatedReads >= c.MaxRepeatedReads:
+		reason = "repeated_reads"
 	case next == "model" && s.Step >= s.Config.MaxSteps:
 		reason = "model_calls"
 	case next == "tool" && b.ToolCalls >= c.MaxToolCalls:
@@ -98,6 +100,7 @@ func absorbUsage(b *p.BudgetUsage, raw json.RawMessage) {
 	b.ReportedTokens += total
 }
 func (e *Engine) finishTool(call p.ToolCall, intent toolIntent, result toolResult, status string, elapsed time.Duration) error {
+	observeRead(&e.state, call, intent, result, status)
 	e.state.Actions[call.ID] = status
 	e.state.Messages = append(e.state.Messages, p.Message{Role: "tool", ToolCallID: call.ID, Content: result.Output})
 	e.state.Pending = e.state.Pending[1:]
@@ -113,6 +116,9 @@ func (e *Engine) finishTool(call p.ToolCall, intent toolIntent, result toolResul
 	}
 	e.moduleState("action", "after_tool", map[string]any{"callId": call.ID, "tool": call.Function.Name, "status": status, "schemaHash": intent.SchemaHash})
 	data := map[string]any{"call": call, "executionMode": forkExecutionMode(e.state), "output": result.Output, "isError": result.IsError, "status": status, "durationMs": elapsed.Milliseconds(), "step": e.state.Step, "mcp": metadata, "result": result.Raw}
+	if e.state.Budget.RepeatedReads > 0 {
+		data["repeatedReads"] = e.state.Budget.RepeatedReads
+	}
 	if result.ReusedFrom != "" {
 		data["reusedFrom"] = result.ReusedFrom
 	}
@@ -153,18 +159,41 @@ func (e *Engine) prepareCatalog() error {
 }
 func (e *Engine) prepareContext() error {
 	e.state.Modules["planning"] = e.modules.planning.Plan(clone(e.state))
-	copy := clone(e.state)
-	ctx, err := e.modules.memory.Build(copy)
+	working := clone(e.state)
+	if e.modules.memory.Version().ID == "bounded-history-v1" && ordinaryContext(working) {
+		trimConversation(&working, false)
+	}
+	ctx, err := e.modules.memory.Build(working)
 	if err != nil {
+		if err == budgetError("context_bytes") {
+			e.state.Budget.StopReason = "context_bytes"
+			if recordErr := e.record("kun/context.rejected", map[string]any{"requestBytes": ctx.Bytes, "maxContextBytes": ctx.Limit, "originalRequestBytes": ctx.OriginalBytes}); recordErr != nil {
+				return recordErr
+			}
+		}
 		return err
 	}
+	e.state.Budget.HistoryMessagesDropped = working.Budget.HistoryMessagesDropped
+	e.state.Budget.HistoryMessagesRetained = working.Budget.HistoryMessagesRetained
+	e.state.Modules["planning"] = working.Modules["planning"]
 	e.state.Messages = ctx.Messages
 	e.state.ToolDefinitions = ctx.Tools
 	skills := []string{}
 	for _, sk := range e.state.Skills {
 		skills = append(skills, sk.Hash)
 	}
-	e.moduleState("memory", "before_model", map[string]any{"messageCount": len(ctx.Messages), "requestBytes": ctx.Bytes, "skillHashes": skills, "compression": "none", "truncated": false})
+	data := map[string]any{"messageCount": len(ctx.Messages), "requestBytes": ctx.Bytes, "skillHashes": skills, "compression": "none", "truncated": false}
+	if ctx.Limit > 0 {
+		data["maxContextBytes"], data["originalRequestBytes"] = ctx.Limit, ctx.OriginalBytes
+		data["bytesSaved"] = ctx.OriginalBytes - ctx.Bytes
+		data["deduplicatedReads"], data["shortenedReads"] = ctx.Deduplicated, ctx.Shortened
+		data["historyMessagesDropped"] = e.state.Budget.HistoryMessagesDropped
+		if ctx.Deduplicated+ctx.Shortened+e.state.Budget.HistoryMessagesDropped > 0 {
+			data["compression"] = "bounded-history-v1"
+			data["truncated"] = ctx.Shortened > 0 || e.state.Budget.HistoryMessagesDropped > 0
+		}
+	}
+	e.moduleState("memory", "before_model", data)
 	return e.record("kun/context.built", map[string]any{"memory": e.state.Modules["memory"], "planning": e.state.Modules["planning"]})
 }
 func (e *Engine) activeFailure(err error) error {

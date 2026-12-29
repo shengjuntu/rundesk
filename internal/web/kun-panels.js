@@ -87,7 +87,7 @@ function kunRenderPerformance(s,selected,events,navigate){
  node.append(el("div",{class:"kun-metrics"},kunMetric("已发起模型调用",s?.step,s?.config?.maxSteps),kunMetric(s?.fork?(s.fork.origin.mode==="live"?"工具预算（继承 + 新执行）":"工具预算（继承 + 回放）"):"已派发工具",budget.toolCalls,limits.maxToolCalls),
   kunMetric("已报告 token",budget.reportedTokens,limits.maxTotalTokens,String,true),kunMetric("活动时间",budget.activeMillis,kunNumber(limits.maxActiveSeconds)===null?null:limits.maxActiveSeconds*1000,kunMillis),
   kunMetric("连续工具失败",budget.consecutiveFailures,limits.maxConsecutiveFailures)),
-  kunFacts([["人工等待时间",kunMillis(budget.waitMillis)],["未报告有效用量的已完成模型调用",budget.unreportedModelCalls],["预算停止原因",budget.stopReason||"无已记录原因"],["费用", "未估算"]]),
+  kunFacts([...(limits.maxRepeatedReads?[["连续相同读取",String(budget.repeatedReads||0)+" / "+limits.maxRepeatedReads]]:[]),["人工等待时间",kunMillis(budget.waitMillis)],["未报告有效用量的已完成模型调用",budget.unreportedModelCalls],["预算停止原因",budget.stopReason||"无已记录原因"],["费用", "未估算"]]),
   el("p",{class:"help"},"累计值来自上述状态版本；当前状态中的活动/等待计时不保证实时刷新。token 仅包含有效报告，缺失部分未知；阈值不保证当前请求不超额。调用耗时彼此可能嵌套，不能相加当作总运行时间。"));
  if(s?.fork)node.append(el("h4",{},"分支新增用量"),kunFacts([["继承模型调用",s.fork.inheritedStep],["新增模型调用",s.step-s.fork.inheritedStep],["继承已报告 token",s.fork.inheritedBudget.reportedTokens],["新增已报告 token",budget.reportedTokens-s.fork.inheritedBudget.reportedTokens],["回放工具结果",s.fork.replayCursor],["本分支真实工具调用",s.fork.origin.mode==="live"?budget.toolCalls-s.fork.inheritedBudget.toolCalls:0]]),el("p",{class:"help"},s.fork.origin.mode==="live"?"预算总量包含继承用量；本分支的新增工具是真实执行，外部状态未回滚。":"上述预算总量包含来源检查点的用量；回放消耗工具预算，但没有外部工具调用。"));
  const scoped=kunScopedEvents(events,s,selected);
@@ -141,7 +141,7 @@ function kunRenderLayers(s,selected,events,navigate){
   const m=s.modules?.[name],v=m?.implementation||h.modules?.[name]||{},d=m?.data||{};
   const card=el("section",{class:"kun-module-card",'data-module':name},el("h4",{},title),kunFacts([["实现",v.id],["版本 / 状态结构",(v.version||"未记录")+" / "+(v.stateSchemaVersion??"未记录")],["记录阶段",m?.phase||"未记录"]]));
   let facts=[];
-  if(name==="memory")facts=[["消息数",d.messageCount],["请求 JSON 字节数",d.requestBytes],["压缩",d.compression],["截断",d.truncated==null?"未记录":d.truncated?"是":"否"]];
+  if(name==="memory")facts=[["消息数",d.messageCount],["请求 JSON 字节数",d.requestBytes],...(d.maxContextBytes?[["请求上限（字节）",d.maxContextBytes],["精简前字节数",d.originalRequestBytes],["本步节省字节数",d.bytesSaved],["合并重复读取",d.deduplicatedReads],["缩短旧读取",d.shortenedReads],["本轮移除历史消息",d.historyMessagesDropped]]:[]),["压缩",d.compression],["截断",d.truncated==null?"未记录":d.truncated?"是":"否"]];
   if(name==="planning"){facts=[["规划状态",d.status==="not_requested"?"未请求独立规划":kunStateLabel(d.status)],["规划模型步骤",d.step],["说明",d.reason]];if(d.plan)card.append(kunRaw("显式计划（未执行证明）",d.plan));}
   if(name==="action")facts=[["调用 ID",d.callId],["工具",d.tool],["结果",kunStateLabel(d.status)],["参数 Schema 哈希",d.schemaHash]];
   if(name==="capability")facts=[["工具数",d.toolCount],["Schema 方言",d.schemaDialect],["format 语义",d.format]];

@@ -2,7 +2,9 @@
 
 Kun 是可独立构建和运行的 Agent 执行引擎，负责模型与工具循环、执行预算、审批状态、事件日志、调试控制、检查点和分叉。RunDesk 通过进程协议使用 Kun，并负责应用、用户、项目、任务队列和工作台。
 
-**当前版本为 Kun 0.17.0，JSONL 协议 16。** 本模块随 RunDesk v0.87.0 分发，保留独立构建和运行能力。
+**当前版本为 Kun 0.18.0，JSONL 协议 16。** 本模块随 RunDesk v0.89.0 分发，保留独立构建和运行能力。
+
+普通执行可配置 `bounded-history-v1` 和 `budget.maxRepeatedReads`。参见[执行循环与实测](../docs/KUN-ENGINE-REVIEW.md)。
 
 感谢 [MichaelKinsy/PiG](https://github.com/MichaelKinsy/PiG)、Michael Kinsy 及其贡献者，以及 Mario Zechner / Pi。Kun 保留了来自 PiG 的 SSE 解码器和一项选取测试，原始版权和 MIT 许可随源码分发。Kun 其余模型循环、JSONL 协议、日志、工具和宿主集成是本地独立开发的实现；具体来源见 [UPSTREAM](docs/UPSTREAM.md) 和 [第三方说明](THIRD_PARTY_NOTICES.md)。
 
@@ -62,7 +64,7 @@ make build
 
 SDK 是独立 Go module，不导入执行内核或 RunDesk 的数据库实现。Kun 自己管理执行数据库；宿主负责自己的事件投影。两者没有跨进程原子事务。自然语言诊断通过宿主提供的、固定范围的只读 MCP 证据桥完成，Kun 不读取 RunDesk 数据库格式。
 
-现有执行目录保留 `state.db`、锁和日志结构。0.17.0 明确支持既有 0.16.0 检查点与分叉清单；版本相同不等于任意状态均可恢复，仍需通过对应清单、哈希和运行状态校验。其他历史版本不自动迁移。
+现有执行目录保留 `state.db`、锁和日志结构。0.18.0 明确支持既有 0.16.0 和 0.17.0 检查点与分叉清单；版本相同不等于任意状态均可恢复，仍需通过对应清单、哈希和运行状态校验。其他历史版本不自动迁移。
 
 ## 验证与限制
 
