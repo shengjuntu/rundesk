@@ -18,7 +18,7 @@ import (
 	"github.com/shengjuntu/rundesk/internal/store"
 )
 
-const Version = "0.89.0"
+const Version = "0.90.0"
 
 type apiError struct {
 	Status        int
@@ -167,6 +167,9 @@ func supportsIdempotency(r *http.Request) bool {
 	}
 	p := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
 	if len(p) == 3 && p[1] == "build-center" && p[2] == "publications" || len(p) == 5 && p[1] == "build-center" && p[2] == "publications" && (p[4] == "cancel" || p[4] == "check-public") {
+		return true
+	}
+	if (len(p) == 2 || len(p) == 4 && p[3] == "stop") && p[1] == "engine-comparisons" {
 		return true
 	}
 	if len(p) == 3 && p[1] == "setup" {

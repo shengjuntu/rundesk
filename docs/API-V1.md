@@ -1,8 +1,12 @@
 # RunDesk Control API（RDCA）v1
 
-RunDesk 自身 API 的名称为 **RunDesk Control API（RDCA）**。本文对应 RunDesk 0.89.0 的契约。基础路径 `/api/v1`；机器可读定义为 `GET /api/v1/openapi.json`，源码为 `internal/app/openapi.json`，由 `scripts/generate-openapi.py` 生成。既有 `/api` 入口保留兼容，新应用使用 v1。
+RunDesk 自身 API 的名称为 **RunDesk Control API（RDCA）**。本文对应 RunDesk 0.90.0 的契约。基础路径 `/api/v1`；机器可读定义为 `GET /api/v1/openapi.json`，源码为 `internal/app/openapi.json`，由 `scripts/generate-openapi.py` 生成。既有 `/api` 入口保留兼容，新应用使用 v1。
 
 RunDesk 不依赖 HarnessRouter。附加 UHP 服务已在 `/v1` 提供入口，与 RDCA 共用任务核心和资源服务；各协议的授权与幂等细节分别定义。本版目标协议为 `2026-10-19`，不声明完整规范兼容，详见 [API 定位](ARCHITECTURE.md#api-position) 和 [UHP 服务与限制](UHP.md)。
+
+## 0.90.0 自主纠错与引擎评测
+
+`agentRuntime.budget.maxReplans` 可选，0 关闭，1 至 8 配合 `plan-act-v1`。管理员可使用 `/engine-comparisons` 启动评测、查询报告或停止。见[接口与结果解释](ENGINE-COMPARISON.md)。
 
 ## 0.89.0 Kun 执行限制
 

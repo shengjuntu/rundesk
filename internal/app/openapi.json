@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "RunDesk Control API (RDCA)",
-    "version": "0.89.0",
-    "description": "RunDesk Control API（RDCA），RunDesk 自有的应用与管理契约；不依赖 HarnessRouter；附加 UHP /v1 入口共用任务核心，具体范围与限制见 docs/UHP.md，不声明完整规范兼容。/api/v1 为稳定入口；新增可选字段不改变既有语义。应用凭据绑定应用、实例、项目和 scopes；x-administrator-only 标识管理接口，x-application-scopes 标识应用所需权限。任务接收、执行终态和业务评测分开；事件保留后端原生载荷。独立 Kun 0.18.0 / worker 协议 16；Kun 与 Codex 的内部调试能力不同。0.88.0 起可按 instanceId 选择 Codex 或 Kun，应用按授权绑定或 presetId 路由。setup-kun 与维护工作区保留专用。当前应用接入、错误、幂等及示例见 docs/API-V1.md。"
+    "version": "0.90.0",
+    "description": "RunDesk Control API（RDCA），RunDesk 自有的应用与管理契约；不依赖 HarnessRouter；附加 UHP /v1 入口共用任务核心，具体范围与限制见 docs/UHP.md，不声明完整规范兼容。/api/v1 为稳定入口；新增可选字段不改变既有语义。应用凭据绑定应用、实例、项目和 scopes；x-administrator-only 标识管理接口，x-application-scopes 标识应用所需权限。任务接收、执行终态和业务评测分开；事件保留后端原生载荷。独立 Kun 0.19.0 / worker 协议 16；Kun 与 Codex 的内部调试能力不同。0.88.0 起可按 instanceId 选择 Codex 或 Kun，应用按授权绑定或 presetId 路由。setup-kun 与维护工作区保留专用。当前应用接入、错误、幂等及示例见 docs/API-V1.md。"
   },
   "servers": [
     {
@@ -5468,6 +5468,191 @@
                 "additionalProperties": false
               }
             }
+          }
+        }
+      }
+    },
+    "/engine-comparisons": {
+      "post": {
+        "summary": "Kun 与 Codex 配对评测",
+        "description": "管理员在新工作区按同一组固定输入和规则运行两个本机实例。启动后通过 GET 查询结果，列表返回最近 20 条摘要。停止请求不撤销已执行动作。",
+        "x-administrator-only": true,
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{7,127}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "评测记录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineComparison"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效"
+          },
+          "403": {
+            "description": "仅管理员"
+          },
+          "404": {
+            "description": "记录不存在"
+          },
+          "409": {
+            "description": "任务集或实例变化、权限不符、未确认或正在执行"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EngineComparisonInput"
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "summary": "Kun 与 Codex 配对评测",
+        "description": "管理员在新工作区按同一组固定输入和规则运行两个本机实例。启动后通过 GET 查询结果，列表返回最近 20 条摘要。停止请求不撤销已执行动作。",
+        "x-administrator-only": true,
+        "parameters": [
+          {
+            "name": "taskSetId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "评测记录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EngineComparison"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效"
+          },
+          "403": {
+            "description": "仅管理员"
+          },
+          "404": {
+            "description": "记录不存在"
+          },
+          "409": {
+            "description": "任务集或实例变化、权限不符、未确认或正在执行"
+          }
+        }
+      }
+    },
+    "/engine-comparisons/{id}": {
+      "get": {
+        "summary": "Kun 与 Codex 配对评测",
+        "description": "管理员在新工作区按同一组固定输入和规则运行两个本机实例。启动后通过 GET 查询结果，列表返回最近 20 条摘要。停止请求不撤销已执行动作。",
+        "x-administrator-only": true,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "评测记录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineComparison"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效"
+          },
+          "403": {
+            "description": "仅管理员"
+          },
+          "404": {
+            "description": "记录不存在"
+          },
+          "409": {
+            "description": "任务集或实例变化、权限不符、未确认或正在执行"
+          }
+        }
+      }
+    },
+    "/engine-comparisons/{id}/stop": {
+      "post": {
+        "summary": "Kun 与 Codex 配对评测",
+        "description": "管理员在新工作区按同一组固定输入和规则运行两个本机实例。启动后通过 GET 查询结果，列表返回最近 20 条摘要。停止请求不撤销已执行动作。",
+        "x-administrator-only": true,
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9_.:-]{7,127}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "评测记录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineComparison"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "参数无效"
+          },
+          "403": {
+            "description": "仅管理员"
+          },
+          "404": {
+            "description": "记录不存在"
+          },
+          "409": {
+            "description": "任务集或实例变化、权限不符、未确认或正在执行"
           }
         }
       }
@@ -31938,6 +32123,13 @@
       "KunBudgetLimits": {
         "type": "object",
         "properties": {
+          "maxReplans": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8,
+            "default": 0,
+            "description": "Maximum extra planning calls in ordinary plan-act-v1 runs. Also charged to maxSteps."
+          },
           "maxContextBytes": {
             "oneOf": [
               {
@@ -31998,6 +32190,9 @@
       "KunBudgetUsage": {
         "type": "object",
         "properties": {
+          "replans": {
+            "type": "integer"
+          },
           "historyMessagesDropped": {
             "type": "integer"
           },
@@ -37815,6 +38010,214 @@
           "pairs",
           "results",
           "warnings"
+        ],
+        "additionalProperties": false
+      },
+      "EngineComparisonInput": {
+        "type": "object",
+        "properties": {
+          "taskSetId": {
+            "type": "string"
+          },
+          "taskSetHash": {
+            "type": "string"
+          },
+          "caseKey": {
+            "type": "string"
+          },
+          "kunInstanceId": {
+            "type": "string"
+          },
+          "codexInstanceId": {
+            "type": "string"
+          },
+          "kunRevision": {
+            "type": "integer"
+          },
+          "codexRevision": {
+            "type": "integer"
+          },
+          "confirmed": {
+            "const": true
+          },
+          "timeoutSeconds": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 1800
+          }
+        },
+        "required": [
+          "taskSetId",
+          "taskSetHash",
+          "kunInstanceId",
+          "codexInstanceId",
+          "kunRevision",
+          "codexRevision",
+          "confirmed",
+          "timeoutSeconds"
+        ],
+        "additionalProperties": false
+      },
+      "EngineSample": {
+        "type": "object",
+        "properties": {
+          "caseKey": {
+            "type": "string"
+          },
+          "instanceId": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "sessionId": {
+            "type": "string"
+          },
+          "runId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "kun",
+              "codex"
+            ]
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail",
+              "unknown"
+            ]
+          },
+          "replyEventId": {
+            "type": "integer"
+          },
+          "through": {
+            "type": "integer"
+          },
+          "replyRules": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KunRuleResult"
+            }
+          },
+          "artifacts": {
+            "$ref": "#/components/schemas/KunArtifactEvidence"
+          },
+          "millis": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "tokens": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "toolCalls": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "modelCalls": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "replans": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "caseKey",
+          "instanceId",
+          "engine",
+          "revision",
+          "status",
+          "outcome"
+        ],
+        "additionalProperties": false
+      },
+      "EnginePairSummary": {
+        "type": "object",
+        "properties": {
+          "bothPass": {
+            "type": "integer"
+          },
+          "kunOnly": {
+            "type": "integer"
+          },
+          "codexOnly": {
+            "type": "integer"
+          },
+          "bothFail": {
+            "type": "integer"
+          },
+          "unresolved": {
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "EngineComparison": {
+        "type": "object",
+        "properties": {
+          "summary": {
+            "$ref": "#/components/schemas/EnginePairSummary"
+          },
+          "id": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "input": {
+            "$ref": "#/components/schemas/EngineComparisonInput"
+          },
+          "demo": {
+            "type": "boolean"
+          },
+          "samples": {
+            "oneOf": [
+              {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/EngineSample"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "status",
+          "input",
+          "samples"
         ],
         "additionalProperties": false
       },

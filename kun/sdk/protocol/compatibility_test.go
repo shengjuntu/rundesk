@@ -6,17 +6,17 @@ import (
 )
 
 func TestKnownDurableEngineVersionsOnly(t *testing.T) {
-	for _, version := range []string{"0.16.0", "0.17.0", "0.18.0"} {
+	for _, version := range []string{"0.16.0", "0.17.0", "0.18.0", "0.19.0"} {
 		if !CompatibleEngineVersion(version) {
 			t.Fatalf("known durable format rejected: %s", version)
 		}
 	}
-	for _, version := range []string{"", "0.15.0", "0.16.1", "0.17.1", "0.19.0", "v0.17.0"} {
+	for _, version := range []string{"", "0.15.0", "0.16.1", "0.17.1", "0.20.0", "v0.17.0"} {
 		if CompatibleEngineVersion(version) {
 			t.Fatalf("unknown durable format accepted: %s", version)
 		}
 	}
-	if Version != 16 || EngineVersion != "0.18.0" {
+	if Version != 16 || EngineVersion != "0.19.0" {
 		t.Fatal("unexpected release contract")
 	}
 }

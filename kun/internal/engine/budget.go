@@ -116,6 +116,9 @@ func (e *Engine) finishTool(call p.ToolCall, intent toolIntent, result toolResul
 	}
 	e.moduleState("action", "after_tool", map[string]any{"callId": call.ID, "tool": call.Function.Name, "status": status, "schemaHash": intent.SchemaHash})
 	data := map[string]any{"call": call, "executionMode": forkExecutionMode(e.state), "output": result.Output, "isError": result.IsError, "status": status, "durationMs": elapsed.Milliseconds(), "step": e.state.Step, "mcp": metadata, "result": result.Raw}
+	if reason := repairableRead(call, intent, status); reason != "" && e.requestReplan(reason, call.ID) {
+		data["replanRequested"] = reason
+	}
 	if e.state.Budget.RepeatedReads > 0 {
 		data["repeatedReads"] = e.state.Budget.RepeatedReads
 	}

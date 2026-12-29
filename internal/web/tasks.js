@@ -11,6 +11,11 @@ window.RunDeskTasks=(()=>{
   }));if(!rows.length)$("#task-list").append(el("p",{class:"empty"},rdText("这里还没有任务。新建任务后，可离开此页面，后台会继续调度。")));$("#tasks-more").classList.toggle("hidden",!cursor);$("#tasks-error").textContent="";
  }
  async function open(){
+  const evaluations=$("#engine-evaluations");
+  if(evaluations){
+   evaluations.hidden=state.identity?.kind!=="administrator";
+   evaluations.onclick=()=>window.RunDeskKunTaskSets.open();
+  }
   resetConversation();setProductPage("tasks");history.replaceState(null,"","#tasks");signature="";
   const selection=state.selection;
   try{

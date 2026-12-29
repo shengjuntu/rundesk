@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Exercise unchanged 0.16/0.17 journals through two real Kun JSONL worker binaries.
+"""Exercise unchanged 0.16/0.17/0.18 journals through two real Kun JSONL worker binaries.
 
 Only the local model HTTP endpoint is a fixture. No journal/manifest/database is
 modified by this test. The same data and workspace paths are passed to both
@@ -149,7 +149,7 @@ def execute(old, new):
             try:
                 old_hello = old_worker.call("hello")
                 old_version = old_hello["engineVersion"]
-                assert old_version in ("0.16.0", "0.17.0"), old_hello
+                assert old_version in ("0.16.0", "0.17.0", "0.18.0"), old_hello
                 old_worker.call("start", start)
                 old_worker.wait("paused", lambda state: state["phase"] == "before_model")
                 old_worker.control("step")
@@ -167,7 +167,7 @@ def execute(old, new):
             new_worker = Worker(new, data)
             try:
                 new_hello = new_worker.call("hello")
-                assert new_hello["engineVersion"] == "0.18.0", new_hello
+                assert new_hello["engineVersion"] == "0.19.0", new_hello
                 opened = new_worker.call("state")
                 assert opened["runId"] == start["runId"] and opened["status"] == "interrupted", opened
                 assert opened["manifest"]["engineVersion"] == old_version, opened
@@ -233,7 +233,7 @@ def main():
     parser.add_argument("--old", type=pathlib.Path, required=True)
     parser.add_argument("--new", type=pathlib.Path, required=True)
     parser.add_argument("--output", type=pathlib.Path,
-                        default=pathlib.Path(__file__).resolve().parents[1] / "docs/legacy-binary-compat-0.18.json")
+                        default=pathlib.Path(__file__).resolve().parents[1] / "docs/legacy-binary-compat-0.19.json")
     args = parser.parse_args()
     old, new = args.old.resolve(), args.new.resolve()
     report = {"schemaVersion": 1, "oldBinary": str(old), "newBinary": str(new),

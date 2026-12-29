@@ -11,7 +11,7 @@ import (
 )
 
 const Version = 16
-const EngineVersion = "0.18.0"
+const EngineVersion = "0.19.0"
 const MaxMessage = 8 << 20
 
 // Hello is the engine's actual startup identity and optional capability set.
@@ -27,7 +27,7 @@ type Hello struct {
 // CompatibleEngineVersion describes the unchanged durable checkpoint format.
 // Runtime guards remain exact; this does not make fast programs interchangeable.
 func CompatibleEngineVersion(version string) bool {
-	return version == "0.16.0" || version == "0.17.0" || version == EngineVersion
+	return version == "0.16.0" || version == "0.17.0" || version == "0.18.0" || version == EngineVersion
 }
 
 type Envelope struct {
@@ -85,6 +85,9 @@ func (c Config) Validate() error {
 	}
 	if err := c.Debug.Validate(); err != nil {
 		return err
+	}
+	if c.Budget.MaxReplans > 0 && (c.Harness.LoopPolicy != "plan-act-v1" || c.MaxSteps < 2) {
+		return fmt.Errorf("adaptive planning needs plan-act-v1 and at least two model calls")
 	}
 	if err := c.Budget.Validate(); err != nil {
 		return err

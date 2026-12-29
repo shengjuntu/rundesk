@@ -106,7 +106,7 @@ func trimConversation(s *p.State, admission bool) {
 	}
 	// The advisory plan is spliced in by index. Shift it by exactly the
 	// removed prefix length so it stays before all subsequent actions.
-	if mod := s.Modules["planning"]; s.Harness.ID == "plan-act-v1" && mod.Phase == "ready" {
+	if mod := s.Modules["planning"]; s.Harness.ID == "plan-act-v1" && (mod.Phase == "ready" || mod.Phase == "replanning") {
 		var plan planData
 		if json.Unmarshal(mod.Data, &plan) != nil || plan.MessageCount < cut {
 			return

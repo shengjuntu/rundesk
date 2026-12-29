@@ -14,6 +14,10 @@ The response uses the same ID and has `result` or `error`. `hello.result` identi
 
 Protocol version 16 preserves the existing core method shapes. The 0.17.0 handshake adds a typed, versioned capability description including the diagnostic provider capability. A protocol mismatch or missing required capability fails explicitly; it does not select another engine.
 
+## Adaptive Plan-Act in 0.19.0
+
+A worker advertising `planAct` and `adaptivePlanning` accepts `budget.maxReplans` from 1 to 8 with `plan-act-v1`. Omission or zero preserves single-plan execution. Ordinary runs may request a revision after a failed built-in read, rejected read arguments or a user steer. Planning calls have no tools and consume the same step, time and token budgets as other calls. Inspect `kun/tool.completed.replanRequested` in the event data, `kun/model.completed` with `purpose=plan`, and the planning module's revision, trigger, steps and verification criterion. No plan is evidence of execution.
+
 ## Optional context policies in 0.18.0
 
 Check the selected worker's `hello` capabilities before enabling these features on ordinary runs.
@@ -52,7 +56,7 @@ RunDesk 0.49.4 provides this bridge. RunDesk 0.49.3 can use compatible ordinary 
 
 ## Persistence and version compatibility
 
-`--data` remains an exclusive Kun execution directory. The journal layout is retained; no RunDesk platform database is moved into this directory. Kun 0.18.0 explicitly accepts 0.16.0 and 0.17.0 checkpoint and fork manifests through the existing structural and integrity checks. Do not edit manifest versions to bypass validation. Other engine generations require their own compatibility decision.
+`--data` remains an exclusive Kun execution directory. The journal layout is retained; no RunDesk platform database is moved into this directory. Kun 0.19.0 explicitly accepts 0.16.0, 0.17.0 and 0.18.0 checkpoint and fork manifests through the existing structural and integrity checks. Do not edit manifest versions to bypass validation. Other engine generations require their own compatibility decision.
 
 Host and engine persist different evidence and are not a distributed transaction. On reconnect, hosts read retained events after their last imported sequence and deduplicate projection. A missing response does not prove an operation failed. Preserve the same request identity for a permitted retry, and treat an unknown dispatched side effect as unknown.
 

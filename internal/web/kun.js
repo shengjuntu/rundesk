@@ -11,12 +11,28 @@ function kunModelFields(config = {}) {
   const repeats = el("input",{id:"kun-repeated-reads",type:"number",min:0,max:100,required:true,value:config.budget?.maxRepeatedReads??(fresh?4:0)});
   bounded.onchange=()=>{bytes.disabled=!bounded.checked;};
   repeats.oninput=()=>repeats.setCustomValidity(Number(repeats.value)===1?rdText("请输入 0 或 2 至 100。"):"");
+  const strategy=el("select",{id:"kun-strategy"},
+    el("option",{value:"direct"},rdText("直接执行")),
+    el("option",{value:"plan"},rdText("先规划再执行")),
+    el("option",{value:"adaptive"},rdText("任务规划与自主纠错")));
+  strategy.value=config.harness?.loopPolicy==="plan-act-v1"?(config.budget?.maxReplans?"adaptive":"plan"):"direct";
+  const replans=el("input",{id:"kun-replans",type:"number",min:1,max:8,value:config.budget?.maxReplans||2,required:true});
+  const correction=el("label",{},rdText("最多重新规划次数"),replans);
+  const planTip=el("p",{class:"help"},rdText("每次规划占用一个模型步骤。自主纠错根据读取错误或追加指令调整计划，保留原审批要求。"));
+  function updatePlan(){
+    correction.hidden=replans.disabled=strategy.value!=="adaptive";
+    planTip.hidden=strategy.value==="direct";
+    steps.min=strategy.value==="direct"?1:2;
+  }
+  strategy.onchange=updatePlan;
+  updatePlan();
   const fields = el("fieldset",{class:"kun-engine-fields"},
     el("label",{},rdText("模型服务地址（OpenAI 兼容）"),endpoint),
     el("label",{},rdText("模型名称"),model),
     el("label",{},rdText("密钥环境变量名（可选）"),env),
     el("p",{class:"help"},rdText("只填 RunDesk 服务进程可读取的变量名，请勿粘贴密钥。")),
     el("label",{class:"key-choice"},write,rdText("允许 Kun 写入工作区文件")),
+    el("label",{},rdText("执行策略"),strategy),correction,planTip,
     el("details",{},el("summary",{},rdText("执行限制")),el("label",{},rdText("最大步数"),steps),el("label",{},rdText("请求超时（秒）"),timeout),
       el("label",{class:"key-choice"},bounded,rdText("精简历史与重复读取结果")),
       el("label",{},rdText("单次请求上限（KiB）"),bytes),
@@ -25,8 +41,8 @@ function kunModelFields(config = {}) {
       el("p",{class:"help"},rdText("连续单次读取的参数和结果都相同时停止。填 0 关闭，或填 2 至 100。"))),
     el("p",{class:"help"},rdText("Kun 在本机运行，支持文本和工具调用。")+(config.allowBash?rdText(" 此实例已开启主机 Bash。"):rdText(" Bash 已关闭。"))));
   return {fields,value:()=>({...config,kind:"kun",
-    harness:{...config.harness,memory:bounded.checked?"bounded-history-v1":"full-history-v1"},
-    budget:{...config.budget,maxContextBytes:bounded.checked?Number(bytes.value)*1024:0,maxRepeatedReads:Number(repeats.value)},
+    harness:{...config.harness,loopPolicy:strategy.value==="direct"?"tool-loop-v1":"plan-act-v1",planning:strategy.value==="direct"?"no-explicit-plan-v1":"explicit-plan-v1",memory:bounded.checked?"bounded-history-v1":"full-history-v1"},
+    budget:{...config.budget,maxReplans:strategy.value==="adaptive"?Number(replans.value):0,maxContextBytes:bounded.checked?Number(bytes.value)*1024:0,maxRepeatedReads:Number(repeats.value)},
     endpoint:endpoint.value.trim(),model:model.value.trim(),apiKeyEnv:env.value.trim(),allowWrite:write.checked,maxSteps:Number(steps.value),timeoutSeconds:Number(timeout.value)})};
 }
 
@@ -70,6 +86,7 @@ async function renderKunSettings(target) {
   const cfg=i.agentRuntime;
   target.replaceChildren(el("section",{class:"card model-settings"},
     el("h3",{},"Kun · "+i.name),el("p",{},cfg.model),el("code",{},cfg.endpoint),
+    el("p",{},rdText("执行策略")+" · "+rdText(cfg.harness?.loopPolicy==="plan-act-v1"?(cfg.budget?.maxReplans?"任务规划与自主纠错":"先规划再执行"):"直接执行")),
     el("p",{class:"help"},cfg.allowWrite?rdText("允许 Kun 写入工作区文件"):rdText("只读")),
     el("p",{class:"help"},rdText("修改配置会影响此实例后续执行。已有会话保留原模型。")),
     button(rdText("配置 Kun 引擎"),()=>editKunInstance(i,async saved=>{

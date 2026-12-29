@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.90.0 — 2026-12-29
+
+- Added optional adaptive planning to Kun 0.19.0. Read failures and steering can trigger bounded plan revisions in ordinary runs. Exposed plan revisions, evidence and acceptance checks in the debugger.
+- Added administrator-managed paired evaluation for ordinary local Kun and Codex instances. Both run immutable cases in separate workspaces with the same reply and file rules.
+- Added browser coverage with real worker processes and loopback model fixtures. Shared the bounded file evaluator through the SDK. Kept protocol 16.
+
 ## 0.89.0 — 2026-12-29
 
 - Added bounded model requests and a consecutive identical read guard for ordinary runs in Kun and SDK 0.18.0. Retained protocol 16 and the legacy defaults for existing configurations.

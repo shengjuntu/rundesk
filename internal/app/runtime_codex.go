@@ -176,7 +176,9 @@ func (b codexBackend) Run(run RuntimeRun) {
 	if w.Notes != "" {
 		text += "\n\n<project-notes revision=\"" + fmt.Sprint(w.Revision) + "\">\n" + w.Notes + "\n</project-notes>"
 	}
-	text += "\n\n[Application context] Save deliverable files in " + outputs.Path + ". Uploaded files, if any, are listed below."
+	if in.comparisonRevision == nil {
+		text += "\n\n[Application context] Save deliverable files in " + outputs.Path + ". Uploaded files, if any, are listed below."
+	}
 	input := []any{}
 	for _, f := range in.Files {
 		path := filepath.Join(w.Path, filepath.FromSlash(f))

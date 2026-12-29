@@ -131,7 +131,7 @@ func (e *Engine) ForkPoints(offset, limit int) (p.ForkPoints, error) {
 	if err := e.j.db.QueryRow("SELECT coalesce(max(seq),0) FROM events").Scan(&out.Selection.Through); err != nil {
 		return out, err
 	}
-	rows, err := e.j.db.Query(`SELECT seq, json_extract(snapshot,'$.phase'), json_extract(snapshot,'$.step'), coalesce(json_array_length(snapshot,'$.pending'),0) FROM events WHERE json_extract(snapshot,'$.runId')=? AND json_extract(snapshot,'$.manifest.engineVersion') IN (?,?,?) AND json_extract(snapshot,'$.modules.capability.phase')='ready' AND json_extract(snapshot,'$.phase') IN ('before_model','after_model','before_tool','after_tool','approval') AND coalesce(json_array_length(snapshot,'$.queuedControls'),0)=0 AND NOT EXISTS (SELECT 1 FROM json_each(snapshot,'$.actions') WHERE value IN ('dispatched','outcome_unknown')) ORDER BY seq DESC LIMIT ? OFFSET ?`, e.state.RunID, p.EngineVersion, "0.17.0", "0.16.0", limit+1, offset)
+	rows, err := e.j.db.Query(`SELECT seq, json_extract(snapshot,'$.phase'), json_extract(snapshot,'$.step'), coalesce(json_array_length(snapshot,'$.pending'),0) FROM events WHERE json_extract(snapshot,'$.runId')=? AND json_extract(snapshot,'$.manifest.engineVersion') IN (?,?,?,?) AND json_extract(snapshot,'$.modules.capability.phase')='ready' AND json_extract(snapshot,'$.phase') IN ('before_model','after_model','before_tool','after_tool','approval') AND coalesce(json_array_length(snapshot,'$.queuedControls'),0)=0 AND NOT EXISTS (SELECT 1 FROM json_each(snapshot,'$.actions') WHERE value IN ('dispatched','outcome_unknown')) ORDER BY seq DESC LIMIT ? OFFSET ?`, e.state.RunID, p.EngineVersion, "0.18.0", "0.17.0", "0.16.0", limit+1, offset)
 	if err != nil {
 		return out, err
 	}
@@ -353,7 +353,7 @@ func (e *Engine) forkLocked(in p.Start, hash string) (p.State, error) {
 			s.MCP[n].Error = ""
 		}
 	}
-	if s.Harness.ID == "plan-act-v1" && s.Modules["planning"].Phase == "ready" {
+	if s.Harness.ID == "plan-act-v1" && (s.Modules["planning"].Phase == "ready" || s.Modules["planning"].Phase == "replanning") {
 		var plan planData
 		_ = json.Unmarshal(s.Modules["planning"].Data, &plan)
 		plan.MessageCount++

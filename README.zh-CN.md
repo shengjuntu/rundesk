@@ -58,7 +58,9 @@ RunDesk 通过 Kun 集成提供模块状态检查和执行循环策略选择。�
 
 ## 当前源码版本
 
-**RunDesk 0.89.0 · 随包 Kun 0.18.0 · worker 协议 16**
+**RunDesk 0.90.0 · 随包 Kun 0.19.0 · worker 协议 16**
+
+在 Kun 实例中选择执行策略。管理员可以在「任务 → 引擎评测」使用同一份案例对比 Kun 与 Codex。详见[任务规划、纠错与对比评测](docs/ENGINE-COMPARISON.md)。
 
 本版改进 Kun 的历史管理与重复读取保护。在网页新建 Kun 实例时，单次请求默认限制为 256 KiB，连续 4 次相同读取会停止。现有实例沿用原策略。[查看对照实测与配置说明](docs/KUN-ENGINE-REVIEW.md)。
 

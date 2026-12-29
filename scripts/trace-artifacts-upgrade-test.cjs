@@ -1,4 +1,4 @@
-// Pass two Linux release executables, first 0.83.0, 0.84.0, 0.85.0, 0.86.0 0.87.0 or 0.88.0 then 0.89.0.
+// Pass two Linux release executables, first 0.83.0, 0.84.0, 0.85.0, 0.86.0, 0.87.0, 0.88.0 or 0.89.0 then 0.90.0.
 // Both run in --demo mode over one empty, private, disposable data directory.
 'use strict';
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os');
@@ -32,12 +32,12 @@ async function withHost(binary,temp,fn){
  }
 }
 (async()=>{
- assert(process.argv[2]&&process.argv[3],'Pass the v0.83.0, v0.84.0, v0.85.0, v0.86.0, v0.87.0 or v0.88.0 and v0.89.0 release executables');
+ assert(process.argv[2]&&process.argv[3],'Pass the v0.83.0, v0.84.0, v0.85.0, v0.86.0, v0.87.0, v0.88.0 or v0.89.0 and v0.90.0 release executables');
  const temp=fs.mkdtempSync(path.join(os.tmpdir(),'rundesk-artifact-upgrade-'));
  let session,runId,through,old,ids;
  try{
   await withHost(process.argv[2],temp,async call=>{
-   old=(await call('/meta')).version;assert(['0.83.0','0.84.0','0.85.0','0.86.0','0.87.0','0.88.0'].includes(old));
+   old=(await call('/meta')).version;assert(['0.83.0','0.84.0','0.85.0','0.86.0','0.87.0','0.88.0','0.89.0'].includes(old));
    const ws=(await call('/workspaces'))[0];
    session=await call('/sessions',{workspaceId:ws.id});
    const route='/sessions/'+session.id;
@@ -51,7 +51,7 @@ async function withHost(binary,temp,fn){
    assert((await call(route+'/files')).some(x=>x.name==='demo-report.md'));
   });
   await withHost(process.argv[3],temp,async call=>{
-   assert.equal((await call('/meta')).version,'0.89.0');
+   assert.equal((await call('/meta')).version,'0.90.0');
    const base='/sessions/'+session.id+'/debug/query?kind=artifacts&runId='+runId;
    const page=(await call(base+'&through='+through)).data;
    assert.equal(page.total,1);
@@ -64,7 +64,7 @@ async function withHost(binary,temp,fn){
    assert.equal((await call(base+'&through='+(v.eventId-1))).data.total,0);
    const verify=await call('/workspaces/'+session.workspaceId+'/file?'+new URLSearchParams({path:v.path,sha256:v.sha256,verify:'1'}));
    assert(verify.verified&&verify.size>0);
-   console.log('PASS '+old+' to 0.89.0, isolated --demo, checkpoint IDs preserved, artifact cutoff, file matches');
+   console.log('PASS '+old+' to 0.90.0, isolated --demo, checkpoint IDs preserved, artifact cutoff, file matches');
   });
  }finally{fs.rmSync(temp,{recursive:true,force:true});}
 })().catch(err=>{console.error(err);process.exitCode=1;});

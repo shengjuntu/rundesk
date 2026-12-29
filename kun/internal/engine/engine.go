@@ -516,6 +516,7 @@ func (e *Engine) applyQueued(phase string, terminal bool) error {
 				return err
 			}
 			resetReadStreak(&e.state.Budget)
+			e.requestReplan("user_steer", "")
 			e.state.Messages = append(e.state.Messages, p.Message{Role: "user", Content: c.Text})
 		}
 		receipt := p.Receipt{RequestID: c.RequestID, Status: "applied", Revision: e.state.Revision + 1}
@@ -643,6 +644,9 @@ func (e *Engine) loop(ctx context.Context) {
 				return
 			}
 			purpose := modelPurpose(e.state)
+			if purpose == "plan" && e.state.Modules["planning"].Phase == "replanning" {
+				e.state.Budget.Replans++
+			}
 			e.state.Step++
 			e.state.Phase = "model"
 			if failure = e.record("kun/model.started", map[string]any{"step": e.state.Step, "purpose": purpose, "executionMode": forkExecutionMode(e.state), "request": requestBody(e.state)}); failure != nil {
@@ -685,6 +689,9 @@ func (e *Engine) loop(ctx context.Context) {
 			}
 			e.state.Phase = "after_model"
 			data := map[string]any{"step": s.Step, "purpose": purpose, "executionMode": forkExecutionMode(e.state), "message": result.Message, "usage": result.Usage, "durationMs": time.Since(started).Milliseconds()}
+			if purpose == "plan" && adaptivePlanning(e.state) {
+				data["planning"] = e.state.Modules["planning"]
+			}
 			if planErr != nil {
 				data["error"] = planErr.Error()
 				data["status"] = "rejected"

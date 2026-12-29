@@ -17,6 +17,10 @@ import (
 )
 
 func TestMain(m *testing.M) {
+	if len(os.Args) > 1 && os.Args[1] == "app-server" && os.Getenv("RUNDESK_PAIR_TEST") == "1" {
+		DemoAgent()
+		os.Exit(0)
+	}
 	if len(os.Args) > 1 && os.Args[1] == "__demo_agent" {
 		if os.Getenv("RUNDESK_CONFIG_CONCURRENCY_FIXTURE") != "" {
 			configConcurrencyFixture()

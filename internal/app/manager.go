@@ -71,14 +71,15 @@ type Approval struct {
 	ResolvedAt string      `json:"resolvedAt,omitempty"`
 }
 type Input struct {
-	FastSkillID  string          `json:"fastSkillId,omitempty"`
-	KunCase      *kunCaseInput   `json:"-"`
-	KunFork      *kunForkInput   `json:"-"`
-	KunResume    *kunResumeInput `json:"-"`
-	LibraryOwner string          `json:"-"`
-	Text         string          `json:"text"`
-	Files        []string        `json:"files"`
-	Skills       []Skill         `json:"skills"`
+	comparisonRevision *int
+	FastSkillID        string          `json:"fastSkillId,omitempty"`
+	KunCase            *kunCaseInput   `json:"-"`
+	KunFork            *kunForkInput   `json:"-"`
+	KunResume          *kunResumeInput `json:"-"`
+	LibraryOwner       string          `json:"-"`
+	Text               string          `json:"text"`
+	Files              []string        `json:"files"`
+	Skills             []Skill         `json:"skills"`
 }
 type Skill struct {
 	Name string `json:"name"`
@@ -119,6 +120,9 @@ type Manager struct {
 	observationMu        sync.RWMutex
 	observation          *observeproxy.Proxy
 	observationOptions   ObservationOptions
+	comparisonMu         sync.Mutex
+	comparisonActive     string
+	comparisonCancel     context.CancelFunc
 	kunBenchmarkMu       sync.Mutex
 	kunBenchmarkActive   string
 	kunForkMu            sync.Mutex
@@ -912,6 +916,9 @@ func (m *Manager) start(id string, in Input, recovery *RecoveryPlan, queued ...s
 	if e != nil {
 		return s, e
 	}
+	if in.comparisonRevision != nil && (s.RunID != "" || w.Notes != "" || *in.comparisonRevision != configurationRevision.InstanceRevision) {
+		return s, failure(409, "comparison_environment_changed", "评测实例、会话或工作区已改变")
+	}
 	// The reservation guard applies even to sessions prepared before a preset
 	// was registered. Disabling and final admission share one lock.
 	m.applicationMu.Lock()
@@ -1273,7 +1280,9 @@ func (m *Manager) Close() {
 	m.publicationMu.Lock()
 	m.skillCenterMu.Lock()
 	m.skillCheckMu.Lock()
+	m.comparisonMu.Lock()
 	m.cancel()
+	m.comparisonMu.Unlock()
 	m.skillCheckMu.Unlock()
 	m.skillCenterMu.Unlock()
 	m.publicationMu.Unlock()

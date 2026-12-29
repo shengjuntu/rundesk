@@ -16,6 +16,6 @@ require (
 	modernc.org/memory v1.12.1 // indirect
 )
 
-require github.com/your-org/kun/sdk v0.18.0
+require github.com/your-org/kun/sdk v0.19.0
 
 replace github.com/your-org/kun/sdk => ./sdk

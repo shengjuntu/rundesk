@@ -24,7 +24,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
   const cli=(extra=[])=>JSON.parse(execFileSync(binary,[...args,'--check-kun',...extra],{cwd:temp,env,stdio:['ignore','pipe','pipe'],timeout:18000}));
   const checked=cli();
   assert.equal(checked.runtime.source,'bundled');assert.equal(checked.runtime.path,worker);
-  assert.equal(checked.protocolVersion,16);assert.equal(checked.engineVersion,'0.18.0');
+  assert.equal(checked.protocolVersion,16);assert.equal(checked.engineVersion,'0.19.0');
   assert.equal(cli(['--kun',worker]).runtime.source,'cli');
   assert.throws(()=>cli(['--kun',missing]),/missing or not executable/);
   assert(!fs.existsSync(path.join(temp,'state')));
@@ -61,7 +61,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
   assert.equal(await el('#onboarding-worker-path').innerText(),worker);
   await el('#onboarding-worker-check').click();
   await el('#onboarding-worker-result').getByText(/JSONL 16/).waitFor();
-  assert.match(await el('#onboarding-worker-result').innerText(),/0\.18\.0/);
+  assert.match(await el('#onboarding-worker-result').innerText(),/0\.19\.0/);
   for(const width of [390,1280]){
    await p.setViewportSize({width,height:840});
    assert(await el('#onboarding-worker-path').evaluate(n=>n.getBoundingClientRect().right<=innerWidth+1&&n.scrollWidth<=n.clientWidth+1));

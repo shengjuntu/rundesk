@@ -60,7 +60,9 @@ Administrators can use the [Skill center](docs/SKILL-CENTER.md) to search ClawHu
 
 ## Current source version
 
-**RunDesk 0.89.0 · bundled Kun 0.18.0 · worker protocol 16**
+**RunDesk 0.90.0 · bundled Kun 0.19.0 · worker protocol 16**
+
+Choose direct execution, planning, or bounded plan revisions in the Kun instance editor. Administrators can use Tasks → Engine evaluation to compare Kun and Codex against the same cases in fresh workspaces. See the [evaluation guide](docs/ENGINE-COMPARISON.md).
 
 New Kun instances created in the web UI limit model requests to 256 KiB and stop after four identical consecutive single reads. Existing instances keep their current behavior. See the [engine review and reproducible measurements](docs/KUN-ENGINE-REVIEW.md).
 

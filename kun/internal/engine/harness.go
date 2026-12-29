@@ -52,7 +52,7 @@ func compatibleHarness(s p.State) bool {
 	if len(s.Modules) != len(h.Modules) {
 		return false
 	}
-	if h.ID == "plan-act-v1" && s.Modules["planning"].Phase == "ready" {
+	if h.ID == "plan-act-v1" && (s.Modules["planning"].Phase == "ready" || s.Modules["planning"].Phase == "replanning") {
 		var plan planData
 		if json.Unmarshal(s.Modules["planning"].Data, &plan) != nil || strings.TrimSpace(plan.Plan) == "" || len(plan.Plan) > 32768 || plan.MessageCount < 1 || plan.MessageCount > len(s.Messages) || plan.Step < 1 || plan.Step > s.Step {
 			return false
@@ -88,17 +88,22 @@ func (explicitPlan) Version() p.ModuleVersion {
 }
 func (m explicitPlan) Plan(s p.State) p.ModuleState {
 	previous := s.Modules["planning"]
-	if previous.Phase == "ready" {
+	if previous.Phase == "ready" || previous.Phase == "replanning" {
 		return previous
 	}
 	return p.ModuleState{Implementation: m.Version(), Phase: "planning", Data: p.JSON(map[string]any{"status": "planning", "reason": "one explicit plan per ordinary run; no tools in planning"})}
 }
 
 type planData struct {
-	Status       string `json:"status"`
-	Plan         string `json:"plan"`
-	Step         int    `json:"step"`
-	MessageCount int    `json:"messageCount"`
+	Revision      int      `json:"revision,omitempty"`
+	Reason        string   `json:"reason,omitempty"`
+	TriggerCallID string   `json:"triggerCallId,omitempty"`
+	Steps         []string `json:"steps,omitempty"`
+	Verify        string   `json:"verify,omitempty"`
+	Status        string   `json:"status"`
+	Plan          string   `json:"plan"`
+	Step          int      `json:"step"`
+	MessageCount  int      `json:"messageCount"`
 }
 
 func modelPurpose(s p.State) string {
@@ -115,6 +120,16 @@ func (e *Engine) acceptPlan(result completion) error {
 		e.moduleState("planning", "rejected", map[string]any{"status": "rejected", "reason": "planning requires nonempty text up to 32768 bytes and no tool calls"})
 		return fmt.Errorf("invalid planning completion: tools, empty or oversized plan are not accepted")
 	}
-	e.moduleState("planning", "ready", planData{Status: "ready", Plan: result.Message.Content, Step: e.state.Step, MessageCount: len(e.state.Messages)})
+	plan := planData{Status: "ready", Plan: result.Message.Content, Step: e.state.Step, MessageCount: len(e.state.Messages)}
+	if adaptivePlanning(e.state) {
+		prev := currentPlan(e.state)
+		plan.Revision = e.state.Budget.Replans + 1
+		plan.Reason, plan.TriggerCallID = prev.Reason, prev.TriggerCallID
+		if plan.Reason == "" {
+			plan.Reason = "initial"
+		}
+		plan.Steps, plan.Verify = planParts(plan.Plan)
+	}
+	e.moduleState("planning", "ready", plan)
 	return nil
 }

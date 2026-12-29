@@ -23,6 +23,7 @@ type Harness struct {
 	Modules  map[string]ModuleVersion `json:"modules"`
 }
 type BudgetLimits struct {
+	MaxReplans             int   `json:"maxReplans,omitempty"`
 	MaxContextBytes        int   `json:"maxContextBytes,omitempty"`
 	MaxRepeatedReads       int   `json:"maxRepeatedReads,omitempty"`
 	MaxToolCalls           int   `json:"maxToolCalls"`
@@ -45,6 +46,9 @@ func (b BudgetLimits) Normalized() BudgetLimits {
 }
 func (b BudgetLimits) Validate() error {
 	b = b.Normalized()
+	if b.MaxReplans < 0 || b.MaxReplans > 8 {
+		return fmt.Errorf("maxReplans must be 0–8")
+	}
 	if b.MaxContextBytes != 0 && (b.MaxContextBytes < 16<<10 || b.MaxContextBytes > 2<<20) {
 		return fmt.Errorf("maxContextBytes must be zero or 16384–2097152")
 	}
@@ -58,6 +62,7 @@ func (b BudgetLimits) Validate() error {
 }
 
 type BudgetUsage struct {
+	Replans                 int    `json:"replans,omitempty"`
 	RepeatedReads           int    `json:"repeatedReads,omitempty"`
 	LastReadSignature       string `json:"lastReadSignature,omitempty"`
 	HistoryMessagesDropped  int    `json:"historyMessagesDropped,omitempty"`

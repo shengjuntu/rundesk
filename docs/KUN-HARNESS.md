@@ -6,7 +6,7 @@ Kun 提供固定模块、执行预算、两套内置循环组合、对照、Live
 
 | 模块 | 固定实现 | 输出及当前边界 |
 | --- | --- | --- |
-| Memory | full-history-v1 | 构建有序消息和工具定义，校验实际请求大小，记录消息数、请求字节数、Skill 哈希；保留完整历史，无窗口裁剪或摘要 |
+| Memory | full-history-v1 / bounded-history-v1 | 构建有序消息和工具定义，校验实际请求大小，记录消息数、请求字节数、Skill 哈希；支持完整历史或按请求字节数精简旧结果 |
 | Planning | no-explicit-plan-v1 / explicit-plan-v1 | 随 Tool Loop / Plan-Act 内置组合选择；前者不请求结构化计划，后者显式生成计划，不推测模型隐藏推理 |
 | Capability | fixed-catalog-v1 | 固定本轮内置工具和已授权 MCP 工具，编译参数 schema，记录工具身份和 schema 哈希 |
 | Action | schema-action-v1 | 校验工具是否属于本轮目录及参数是否合法，返回声明式意图；模块自身不调用工具 |
@@ -73,7 +73,7 @@ harness 的 memory/planning/action/capability 字段可显式指定对应内置 
 
 这是可见的任务计划，不是隐藏推理。计划保存在 planning 模块状态，不充当最终回复。执行请求将其作为辅助 assistant 消息插入原目标之后；后来的 steer 指令保持在计划之后，工具观测和新指令优先。实际模型输入完整记录在 model.started.request。原始会话历史不被此派生输入替换。
 
-每次普通新轮次进入 Plan-Act 时规划一次；工具反馈或 steer 不会自动触发重规划。运行中显式从 Tool Loop 切入 Plan-Act 会初始化新计划；切出再切回也需要重新规划并消耗剩余预算。规划前后的暂停/单步/断点沿用 before_model / after_model，模型事件携带 purpose=plan 或 act。规划调用计入 step、有效报告 token、活动时间和超时；模型次数设为 1 时可能只完成计划，随后因预算停止，不能当作任务完成。
+默认每轮 Plan-Act 规划一次。Kun 0.19.0 支持通过 `budget.maxReplans` 开启[有次数限制的纠错规划](ENGINE-COMPARISON.md)，适用于普通运行中的读取错误和追加指令。运行中显式从 Tool Loop 切入 Plan-Act 会初始化新计划；切出再切回也需要重新规划并消耗剩余预算。规划前后的暂停/单步/断点沿用 before_model / after_model，模型事件携带 purpose=plan 或 act。规划调用计入 step、有效报告 token、活动时间和超时；模型次数设为 1 时可能只完成计划，随后因预算停止，不能当作任务完成。
 
 有效计划随安全检查点、Hybrid 和 Live 快照恢复；选中计划已完成的边界不会重复规划，选中规划前的边界会重新规划。继承预算、审批重置和目录校验约束不变；Hybrid 工具严格回放，Live 使用当前项目与真实工具。恢复校验增加了所存 Harness 定义、四模块实现版本和 stateSchemaVersion 检查。Hybrid / Live 添加说明消息时会相应移动计划的上下文插入位置。
 

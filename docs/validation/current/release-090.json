@@ -1,27 +1,28 @@
 {
-  "version": "0.89.0",
+  "version": "0.90.0",
   "date": "2026-12-29",
   "status": "passed",
-  "scope": "Bound ordinary Kun model request sizes and detect identical consecutive successful reads. Verify opt-in compatibility, worker routing, trace evidence, packaged UI and upgrade compatibility.",
+  "scope": "Adaptive Kun planning and evidence-based recovery. Compare both local engines in paired workspaces using shared reply and file rules.",
   "productionReadiness": "not assessed",
   "baseline": {
-    "version": "0.88.0",
-    "commit": "e3c70db4445d605bcbef342f7a984721b73955bd",
-    "sourceSha256": "c8d5ad4b58c4168c485e3ecc4312157e5f6f0383226618175876baf4fcd78cf8"
+    "version": "0.89.0",
+    "commit": "33071a162f76b22b019aeaaa2415c8a956623f50",
+    "sourceSha256": "7cb435df40a45f53f24fc1c109c2553e2b886e1db9442e34c4e51480f507f9e8"
   },
   "kun": {
-    "version": "0.18.0",
+    "version": "0.19.0",
     "protocol": 16,
     "sharedSDK": "kun/sdk",
     "capabilities": [
       "boundedHistory",
-      "repeatedReadGuard"
+      "repeatedReadGuard",
+      "adaptivePlanning"
     ]
   },
   "contextBenchmark": {
     "threeReads": {
       "baseline": {
-        "worker": "0.17.0",
+        "worker": "0.18.0",
         "status": "completed",
         "stopReason": null,
         "modelCalls": 4,
@@ -34,7 +35,7 @@
         "totalBytes": 204642
       },
       "newLegacyMode": {
-        "worker": "0.18.0",
+        "worker": "0.19.0",
         "status": "completed",
         "stopReason": null,
         "modelCalls": 4,
@@ -47,7 +48,7 @@
         "totalBytes": 204642
       },
       "bounded": {
-        "worker": "0.18.0",
+        "worker": "0.19.0",
         "status": "completed",
         "stopReason": null,
         "modelCalls": 4,
@@ -63,7 +64,7 @@
     },
     "loop": {
       "baseline": {
-        "worker": "0.17.0",
+        "worker": "0.18.0",
         "status": "failed",
         "stopReason": "model_calls",
         "modelCalls": 8,
@@ -80,7 +81,7 @@
         "totalBytes": 936884
       },
       "newLegacyMode": {
-        "worker": "0.18.0",
+        "worker": "0.19.0",
         "status": "failed",
         "stopReason": "model_calls",
         "modelCalls": 8,
@@ -97,7 +98,7 @@
         "totalBytes": 936884
       },
       "bounded": {
-        "worker": "0.18.0",
+        "worker": "0.19.0",
         "status": "failed",
         "stopReason": "repeated_reads",
         "modelCalls": 4,
@@ -113,7 +114,7 @@
     },
     "history": {
       "baseline": {
-        "worker": "0.17.0",
+        "worker": "0.18.0",
         "status": "completed",
         "stopReason": null,
         "modelCalls": 10,
@@ -132,7 +133,7 @@
         "totalBytes": 1822480
       },
       "newLegacyMode": {
-        "worker": "0.18.0",
+        "worker": "0.19.0",
         "status": "completed",
         "stopReason": null,
         "modelCalls": 10,
@@ -151,7 +152,7 @@
         "totalBytes": 1822480
       },
       "bounded": {
-        "worker": "0.18.0",
+        "worker": "0.19.0",
         "status": "completed",
         "stopReason": null,
         "modelCalls": 10,
@@ -182,13 +183,21 @@
   },
   "checks": [
     {
+      "id": "Adaptive plans and paired evaluation",
+      "status": "passed",
+      "scripts": [
+        "scripts/engine-comparisons-host-test.cjs"
+      ],
+      "scope": "Real Kun 0.19.0 and Codex app-server 0.172.0-alpha.2 used scripted Chat Completions and Responses providers on loopback. Confirmed planning, missing-file failure, one revision, evaluation of matching final answers, token reporting, unknown Codex model-call count, evidence navigation and narrow layout. Web test used a clean temporary Codex home with project documentation loading off. Model outputs and usage were scripted, not a quality comparison. Go tests include cancellation, hidden evidence, pairing, immutable file results, unauthorized clients and ignored duplicate usage snapshots."
+    },
+    {
       "id": "Kun bounded context",
       "status": "passed",
       "scripts": [
         "kun/scripts/context-benchmark.py",
         "kun/scripts/legacy-compat-smoke.py"
       ],
-      "scope": "Compared 0.17.0 to 0.18.0 with and without the UI defaults in three loopback fixtures. Measured serialized model requests, not tokens or model quality. Verified interrupted 0.17.0 journal, fork preview, resume, and prevention of duplicate writes with a real worker."
+      "scope": "Compared 0.18.0 to 0.19.0 with and without the UI defaults in three loopback fixtures. Measured serialized model requests, not tokens or model quality. Verified interrupted 0.18.0 journal, fork preview, resume, and prevention of duplicate writes with a real worker."
     },
     {
       "id": "Conversation and application selection",
@@ -209,7 +218,7 @@
       "status": "passed",
       "perModule": {
         "host": {
-          "passed": 1319,
+          "passed": 1324,
           "skipped": [
             "TestLiveOfficialValidationAndResultProtocol",
             "TestLivePublicSearch",
@@ -220,7 +229,7 @@
           ]
         },
         "kun": {
-          "passed": 180,
+          "passed": 182,
           "skipped": []
         },
         "sdk": {
@@ -245,6 +254,7 @@
       "status": "passed",
       "scripts": [
         "scripts/daily-engines-host-test.cjs",
+        "scripts/engine-comparisons-host-test.cjs",
         "scripts/kun-bundled-host-test.cjs",
         "scripts/kun-coding-http-test.cjs",
         "scripts/kun-compare-test.cjs",
@@ -277,7 +287,7 @@
         "scripts/trace-topology-ui-test.cjs",
         "scripts/unified-debug-ui-test.cjs"
       ],
-      "scope": "Checked the real packaged worker and UI at desktop and mobile widths, ordinary Kun configuration and selection, latest reply, two turns, application registration, Codex default to Kun preset, task submission, isolated setup and diagnostic links. Reopened disposable sessions from 0.83.0, 0.84.0, 0.85.0, 0.86.0, 0.87.0 and 0.88.0 with the 0.89.0 package. Verified history, cutoff and artifacts."
+      "scope": "Checked the real packaged worker and UI at desktop and mobile widths, ordinary Kun configuration and selection, latest reply, two turns, application registration, Codex default to Kun preset, task submission, isolated setup and diagnostic links. Reopened disposable sessions from 0.83.0, 0.84.0, 0.85.0, 0.86.0, 0.87.0, 0.88.0 and 0.89.0 with the 0.90.0 package. Verified history, cutoff and artifacts."
     },
     {
       "id": "Python source and packaging checks",
@@ -314,11 +324,11 @@
     }
   ],
   "sha256": {
-    "rundesk-v0.89.0-linux-amd64.zip": "4b9f2a22b2491bd1baedef401e5244ddc7964a948fdbf740c19007994254c319",
-    "rundesk-v0.89.0-windows-amd64.zip": "6b0c33b6df8fd724a7c144eafce7c5639415c34777f58fe89733e847978848ad"
+    "rundesk-v0.90.0-linux-amd64.zip": "ce70c3b1fb8cf154d197a203d79cb30d8cea01f1eabd7b2cf5d5d15eda347d53",
+    "rundesk-v0.90.0-windows-amd64.zip": "23bd7e9826e17ea68b10d41c322956d1ad526e0b60031ae807e7a6060c573973"
   },
   "notRun": [
-    "Real Codex or remote model providers",
+    "Remote models, live performance or quality ranking",
     "Production Docker image builds",
     "Windows execution",
     "Deployment or changes to existing user data"

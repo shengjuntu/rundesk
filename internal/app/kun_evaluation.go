@@ -8,8 +8,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	p "github.com/your-org/kun/sdk/protocol"
 	"github.com/shengjuntu/rundesk/internal/store"
+	p "github.com/your-org/kun/sdk/protocol"
 )
 
 const kunEvaluator = "reply-rules-v1"
@@ -88,6 +88,18 @@ type KunEvaluation struct {
 
 func rubricHash(r KunRubric) string         { r.Hash = ""; return forkDigest(r) }
 func evaluationHash(r KunEvaluation) string { r.Hash = ""; return forkDigest(r) }
+func matchesReply(text string, rule KunReplyRule) bool {
+	switch rule.Kind {
+	case "reply_contains":
+		return strings.Contains(text, rule.Value)
+	case "reply_not_contains":
+		return !strings.Contains(text, rule.Value)
+	case "reply_equals":
+		return text == rule.Value
+	}
+	return false
+}
+
 func validateReplyRules(rules []KunReplyRule) error {
 	if len(rules) < 1 || len(rules) > 12 {
 		return failure(400, "rubric_rules_invalid", "需要 1–12 条文本规则；运行成功结束为固定的额外一项")
@@ -229,16 +241,7 @@ func scoreKunSide(side KunCompareSide, events []store.Event, rules []KunReplyRul
 			add(i+1, rule.Kind, "fail", "no_final_reply", 0)
 			continue
 		}
-		pass := false
-		switch rule.Kind {
-		case "reply_contains":
-			pass = strings.Contains(text, rule.Value)
-		case "reply_not_contains":
-			pass = !strings.Contains(text, rule.Value)
-		case "reply_equals":
-			pass = text == rule.Value
-		}
-		if pass {
+		if matchesReply(text, rule) {
 			add(i+1, rule.Kind, "pass", "matched", reply.EventID)
 		} else {
 			add(i+1, rule.Kind, "fail", "not_matched", reply.EventID)

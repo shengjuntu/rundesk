@@ -142,7 +142,7 @@ func TestKunTaskSetBoundsAndAuthorization(t *testing.T) {
 	h := NewHandler(m, userTestAdmin, true)
 	for _, token := range []string{code, viewer, key} {
 		for _, prefix := range []string{"/api", "/api/v1", "/api/v1/member/" + user.Grants[0].ID} {
-			for _, route := range []struct{ method, path string }{{"GET", "/kun-task-sets"}, {"POST", "/kun-task-sets"}, {"GET", "/kun-task-sets/id"}} {
+			for _, route := range []struct{ method, path string }{{"GET", "/kun-task-sets"}, {"POST", "/kun-task-sets"}, {"GET", "/kun-task-sets/id"}, {"GET", "/engine-comparisons"}, {"GET", "/engine-comparisons/id"}, {"POST", "/engine-comparisons"}, {"POST", "/engine-comparisons/id/stop"}} {
 				r := appRequest(h, route.method, prefix+route.path, `{}`, token, "denied-task-set")
 				if r.Code != 403 {
 					t.Fatal(route, prefix, r.Code)

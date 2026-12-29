@@ -142,7 +142,12 @@ function kunRenderLayers(s,selected,events,navigate){
   const card=el("section",{class:"kun-module-card",'data-module':name},el("h4",{},title),kunFacts([["实现",v.id],["版本 / 状态结构",(v.version||"未记录")+" / "+(v.stateSchemaVersion??"未记录")],["记录阶段",m?.phase||"未记录"]]));
   let facts=[];
   if(name==="memory")facts=[["消息数",d.messageCount],["请求 JSON 字节数",d.requestBytes],...(d.maxContextBytes?[["请求上限（字节）",d.maxContextBytes],["精简前字节数",d.originalRequestBytes],["本步节省字节数",d.bytesSaved],["合并重复读取",d.deduplicatedReads],["缩短旧读取",d.shortenedReads],["本轮移除历史消息",d.historyMessagesDropped]]:[]),["压缩",d.compression],["截断",d.truncated==null?"未记录":d.truncated?"是":"否"]];
-  if(name==="planning"){facts=[["规划状态",d.status==="not_requested"?"未请求独立规划":kunStateLabel(d.status)],["规划模型步骤",d.step],["说明",d.reason]];if(d.plan)card.append(kunRaw("显式计划（未执行证明）",d.plan));}
+  if(name==="planning"){facts=[["规划状态",d.status==="not_requested"?"未请求独立规划":kunStateLabel(d.status)],["规划模型步骤",d.step],["说明",d.reason]];if(d.revision){
+    const reason={initial:"初始规划",read_failed:"读取失败",invalid_read_arguments:"读取参数错误",user_steer:"用户追加指令"};
+    facts.push(["计划版本",d.revision],["调整依据",reason[d.reason]||d.reason],["关联调用",d.triggerCallId||"—"],["已重新规划",s.budget?.replans||0]);
+    if(d.steps?.length)card.append(el("ol",{},...d.steps.map(step=>el("li",{},step))),el("p",{},el("strong",{},"验收方式")," · "+d.verify));
+   }
+   if(d.plan)card.append(kunRaw("显式计划（未执行证明）",d.plan));}
   if(name==="action")facts=[["调用 ID",d.callId],["工具",d.tool],["结果",kunStateLabel(d.status)],["参数 Schema 哈希",d.schemaHash]];
   if(name==="capability")facts=[["工具数",d.toolCount],["Schema 方言",d.schemaDialect],["format 语义",d.format]];
   card.append(kunFacts(facts),kunEvidenceLink(kunModuleEvidence(name,m,scoped),navigate),kunRaw("模块原始状态",m||null));cards.append(card);

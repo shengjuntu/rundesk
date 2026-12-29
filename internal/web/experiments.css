@@ -8,3 +8,20 @@
 .kun-task-case { border: 1px solid var(--line, #d8dde5); border-radius: 8px; padding: 12px; margin: 12px 0; }
 .kun-task-sets pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow: auto; }
 .kun-task-sets label { display: grid; gap: 4px; margin: 8px 0; }
+
+.engine-pair{margin:18px 0;padding:16px;border:1px solid var(--line,#d4dce4);border-radius:12px;min-width:0}
+.engine-pair .pair-form,.engine-pair .pair-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:12px}
+.engine-pair .pair-form label,.engine-pair select,.engine-pair input{min-width:0;max-width:100%}
+.engine-pair .pair-confirm{display:flex;align-items:center;gap:8px;margin:12px 0}
+.engine-pair .pair-confirm input{width:auto}
+.engine-pair .actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.engine-pair .pair-summary>div{display:grid;gap:6px;border-inline-start:3px solid #4287b6;padding:6px 12px;font-variant-numeric:tabular-nums}
+.engine-pair .pair-summary>div+div{border-color:#9763b7}
+.engine-pair .pair-summary b{font-size:20px}
+.engine-pair .pair-summary span,.engine-pair td small{display:block;color:var(--muted,#667080);font-size:12px}
+.engine-pair .pair-scroll{overflow:auto;margin-top:12px}
+.engine-pair table{border-collapse:collapse;min-width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.engine-pair th,.engine-pair td{white-space:nowrap;padding:9px;text-align:left;border-bottom:1px solid var(--line,#d4dce4)}
+.engine-pair [data-outcome=pass]{color:#118061;font-weight:600}
+.engine-pair [data-outcome=fail]{color:#c74b35;font-weight:600}
+.kun-engine-fields [hidden],.engine-pair [hidden],#engine-evaluations[hidden]{display:none!important}

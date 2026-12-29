@@ -90,6 +90,7 @@ window.RunDeskKunTaskSets=(()=>{
    const copy=button('复制为新草稿',()=>{if(!busy&&selected===value)draft(value);});
    fixed.replaceChildren(el('h3',{},'已保存 · '+value.title),el('p',{},value.caseCount+' 个案例 · '+value.createdAt),el('p',{class:'help'},'任务集已固定；新预览尚未执行，运行与评分请在下方读取。'),el('details',{},el('summary',{},'身份与内容指纹'),el('pre',{},JSON.stringify({id:value.id,hash:value.hash,evaluator:value.evaluator},null,2))),copy,
     ...value.cases.map(c=>el('details',{},el('summary',{},c.key+' · '+c.title),el('h4',{},'固定输入'),el('pre',{},c.input),el('p',{},c.workspaceFixture?'独立评测目录 · 每次按固定文件初始化':'共享项目工作区'),...(c.workspaceFixture?.files||[]).map(f=>el('div',{},el('strong',{},f.path),el('pre',{},f.content))),el('p',{},'固定要求：运行成功结束'),...c.rules.map(r=>el('div',{},el('strong',{},kinds[r.kind]),el('pre',{},r.value))),...(c.artifactRules||[]).map(r=>el('div',{},el('strong',{},artifactKinds[r.kind]+' · '+r.path),el('pre',{},r.value||''))))));
+   if(window.RunDeskEngineComparisons)fixed.append(window.RunDeskEngineComparisons.create({taskSet:value,isActive:()=>isActive()&&selected===value}));
    if(window.RunDeskKunCaseRuns)fixed.append(window.RunDeskKunCaseRuns.create({taskSet:value,isActive:()=>isActive()&&selected===value}).node);
   }
   function validResponse(value,id){return value&&value.id&&(!id||id===value.id)&&value.hash&&value.schema===1&&value.evaluator==='reply-rules-v1'&&Array.isArray(value.cases)&&value.caseCount===value.cases.length;}
@@ -116,7 +117,14 @@ window.RunDeskKunTaskSets=(()=>{
    }catch(e){if(isActive()&&ticket===listTicket)notice.textContent=e.message;}
    finally{listBusy=false;if(isActive()&&ticket===listTicket)load.disabled=false;}
   }
-  node.append(el('p',{class:'help'},'把多个案例的固定输入、回复和产物验收规则保存为不可变任务集。在已保存任务集中创建固定案例执行预览；独立验证批次和评分在 K4 Skill 工作台管理。'),el('div',{class:'actions'},load,fresh),list,notice,fixed,el('details',{open:true},el('summary',{},'任务集草稿'),el('label',{},'任务集标题',title),casesNode,el('div',{class:'actions'},add,save)));
+  const examples=button('载入双引擎示例',()=>{
+   draft({title:'Kun 与 Codex · 基础任务',cases:[
+    {key:'text',title:'严格输出',input:'仅输出大写英文 READY，不加标点。',rules:[{kind:'reply_equals',value:'READY'}]},
+    {key:'read',title:'从文件提取信息',input:'使用文件工具查看 data/order.txt，仅回复订单编号。',workspaceFixture:{files:[{path:'data/order.txt',content:'订单编号 RD-27，数量 6。'}]},rules:[{kind:'reply_equals',value:'RD-27'}]},
+    {key:'write',title:'生成并核验文件',input:'读取 data/values.txt 中的两个整数，在工作区根目录生成 total.txt，只写入两个整数之和，不加换行。核验后仅回复 DONE。',workspaceFixture:{files:[{path:'data/values.txt',content:'13 29'}]},rules:[{kind:'reply_equals',value:'DONE'}],artifactRules:[{path:'total.txt',kind:'file_equals',value:'42'}]}
+   ]});
+  });
+  node.append(el('p',{class:'help'},'把多个案例的固定输入、回复和产物验收规则保存为不可变任务集。在已保存任务集中创建固定案例执行预览；独立验证批次和评分在 K4 Skill 工作台管理。'),el('div',{class:'actions'},load,fresh,examples),list,notice,fixed,el('details',{open:true},el('summary',{},'任务集草稿'),el('label',{},'任务集标题',title),casesNode,el('div',{class:'actions'},add,save)));
   draft();return {node};
  }
  function open(){let closed=false;const d=el('dialog',{id:'kun-task-sets-workbench',class:'debug-inspector experiment-workbench'});d.append(el('div',{class:'dialog-head'},el('h2',{},'评测任务集'),button('关闭',()=>d.close(),'quiet')),create({isActive:()=>!closed}).node);d.onclose=()=>{closed=true;d.remove();};document.body.append(d);d.showModal();return d;}

@@ -1,4 +1,6 @@
-# Kun SDK v0.18.0
+# Kun SDK v0.19.0
+
+The optional `adaptivePlanning` capability adds bounded plan revisions to ordinary Plan-Act runs. The shared `evaluation` package captures file evidence under a workspace root for both engines.
 
 The optional `boundedHistory` and `repeatedReadGuard` capabilities select bounded model requests and an identical-read stop threshold. Check the worker handshake before using these extensions. Omitted options preserve prior behavior.
 
@@ -34,10 +36,10 @@ Canceling a client call stops waiting, but does not undo an action already accep
 Kun. Cancel an engine run using its `control` operation. An unknown wire protocol
 version is rejected instead of being guessed compatible.
 
-`CompatibleEngineVersion` allows only the explicitly verified v0.16.0, v0.17.0 and v0.18.0
+`CompatibleEngineVersion` allows only the explicitly verified v0.16.0, v0.17.0, v0.18.0 and v0.19.0
 unchanged durable checkpoint formats. Fast runtime guards continue to match exact
 engine versions and fall back when a version or environment changes.
 
-Use a fixed SDK release (this module: `github.com/your-org/kun/sdk`, v0.18.0).
+Use a fixed SDK release (this module: `github.com/your-org/kun/sdk`, v0.19.0).
 The `your-org` prefix is a local distribution namespace until the public repository
 location is chosen; offline source packages may use a local Go `replace` directive.
