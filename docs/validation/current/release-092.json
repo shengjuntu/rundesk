@@ -355,7 +355,7 @@
   },
   "tests": {
     "targeted": "passed",
-    "fullApp": "targeted app, Kun engine, source, docs and Node checks passed; one existing UHP timeout test remains a flaky full-suite case in this workspace",
+    "fullApp": "passed: go test ./... completed successfully in the final workspace run",
     "package": "passed"
   },
   "kunChanges": [
