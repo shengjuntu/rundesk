@@ -33,9 +33,9 @@ const c=w.RunDeskConversations;
 const tick=()=>new Promise(resolve=>setImmediate(resolve));async function until(fn){for(let n=0;n<100;n++){if(fn())return;await tick()}assert(fn(),'UI did not settle')}
 (async()=>{
  await c.open('project');
- assert.equal(state.session.id,'c1');assert.equal($('#workspace').value,'project');assert.equal($('#instance').value,'default');
- assert.equal($$('[data-workspace-id="project"] .session').length,1,'maintenance history leaked into daily conversations');
- assert.equal($$('[data-workspace-id="second"] .session').length,1);assert($('[data-session-id="c1"]').textContent.includes('Codex'));assert(!$('[data-session-id="k1"]'));assert(!c.available('project').some(i=>i.id==='kun'));
+ assert.equal(state.session.id,'k1');assert.equal($('#workspace').value,'project');assert.equal($('#instance').value,'kun');
+ assert.equal($$('[data-workspace-id="project"] .session').length,2,'daily Kun history missing');
+ assert.equal($$('[data-workspace-id="second"] .session').length,1);assert($('[data-session-id="c1"]').textContent.includes('Codex'));assert($('[data-session-id="k1"]'));assert(c.available('project').some(i=>i.id==='kun'));
  assert.equal($$('#new-session').length,1);assert(!$('#composer-workspace'));assert($('#instance').closest('[hidden]'));
  const before=requests.filter(r=>r.method!=='GET').length;
  assert.equal($('#session-engine').tagName,'SPAN');assert.equal($('#nav-instances'),null);assert.equal(requests.filter(r=>r.method!=='GET').length,before);
@@ -45,9 +45,9 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));async function until(
  await c.open('project',{fresh:true,instanceId:'docker-b'});assert.equal($('#instance').value,'docker-b');assert.equal(state.uploads.length,0);assert.equal(state.chosenSkills.length,0);
  await w.newSession();const created=requests.filter(r=>r.route==='/sessions'&&r.method==='POST').at(-1);assert.equal(created.body.workspaceId,'project');assert.equal(created.body.instanceId,'docker-b');
  await c.open('project',{fresh:true});assert.equal($('#instance').value,'default');assert.equal(state.uploads[0].id,'private-upload');assert.equal($('#prompt').value,'保留我的草稿');
- await c.open('second',{fresh:true});assert.equal($('#instance').value,'default');await assert.rejects(()=>c.open('second',{fresh:true,instanceId:'kun'}));
+ await c.open('second',{fresh:true});assert.equal($('#instance').value,'default');$('#prompt').value='Keep this text';const picker=$('#conversation-engine-choice');picker.value='kun';await picker.onchange();assert.equal($('#instance').value,'kun');assert.equal($('#prompt').value,'Keep this text');assert.equal($('#model').value,'kun-model');
  $('#session-search').value='脚本';w.renderSessions();assert.equal($$('.workspace-group').length,1);assert.equal($$('.workspace-group .session').length,1);
- $('#session-search').value='';$('#session-scope').value='archived';w.renderSessions();assert.equal($$('.workspace-group .session').length,0);assert(!$('[data-session-id="archived"]'));
+ $('#session-search').value='';$('#session-scope').value='archived';w.renderSessions();assert.equal($$('.workspace-group .session').length,1);assert($('[data-session-id="archived"]'));
  assert.deepEqual(Array.from(c.available('preset-work'),i=>i.id),['preset']);assert.deepEqual(Array.from(c.available('app-project'),i=>i.id),['preset']);assert.equal(c.available('off-work').length,0);assert.deepEqual(copy(c.source('preset','app-project')),{kind:'application',appId:'video',projectId:'aaaaaaaaaaaaaaaaaaaaaaaa',presetId:'p'});assert.throws(()=>c.source('default','preset-work'));
  await c.open('app-project',{fresh:true});await w.newSession();assert.equal(requests.filter(r=>r.route==='/sessions'&&r.method==='POST').at(-1).body.source.projectId,projects[0].projectId);
  w.history.replaceState(null,'','#workspace/project');await w.restoreProductRoute();assert.equal($('#workspace').value,'project');assert.equal($('#instance').value,'docker-b');
@@ -85,13 +85,14 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));async function until(
  await w.boot();assert.equal(state.view,'conversation');assert.equal(state.session,null);assert.equal($('#workspace').value,'project');assert.equal($('#instance').value,'default');assert(!$('#send').disabled);assert(!$('#new-session').disabled);
  $('#prompt').value='Ready after initialization';await w.newSession();submitted=requests.filter(r=>r.route==='/sessions'&&r.method==='POST').at(-1).body;
  assert.equal(submitted.instanceId,'default');assert.equal(submitted.workspaceId,'project');
- // No Codex installation identity is a visible unavailable state, never an
- // implicit permission to start a daily conversation through Kun.
+ // A regular Kun-only deployment works, but the reserved identity never does.
  const allInstances=db.instances;db.instances=db.instances.filter(value=>value.agentRuntime.kind==='kun');
- await c.open('project',{fresh:true});assert.equal($('#instance').value,'');assert($('#session-engine').textContent.includes('尚无可用 Codex 环境'));assert($('#send').disabled);assert($('#new-session').disabled);
+ await c.open('project',{fresh:true});assert.equal($('#instance').value,'kun');assert(!$('#send').disabled);
+ db.instances=[{...db.instances[0],id:"setup-kun"}];
+ await c.open('project',{fresh:true});assert.equal($('#instance').value,'');assert($('#session-engine').textContent.includes('尚无可用执行引擎'));assert($('#send').disabled);assert($('#new-session').disabled);
  const unavailablePosts=requests.filter(r=>r.route==='/sessions'&&r.method==='POST').length;
- await assert.rejects(()=>w.newSession(),/尚无可用 Codex 环境/);assert.equal(requests.filter(r=>r.route==='/sessions'&&r.method==='POST').length,unavailablePosts);
+ await assert.rejects(()=>w.newSession(),/尚无可用执行引擎/);assert.equal(requests.filter(r=>r.route==='/sessions'&&r.method==='POST').length,unavailablePosts);
  db.instances=allInstances;
- console.log(JSON.stringify({passed:true,checks:['missing Codex stays unavailable and explicit maintenance history keeps its identity','actual boot recovers stale maintenance preferences into a ready default Codex draft','blank Agent recovery preserves scope and rejects foreign attachments','two-level workspace tree with Kun maintenance excluded','existing session identity locked','new daily sessions always default to local Codex','draft text and attachments stay with original scope','explicit compatibility route preserves Docker identity','search and archived history across workspaces','application preset/project ownership and source preserved','workspace deep links and managed workspace creation','stale response cannot steal navigation']}));
+ console.log(JSON.stringify({passed:true,checks:['Kun-only deployment works and explicit maintenance history keeps its identity','actual boot recovers stale maintenance preferences into a ready default Codex draft','blank Agent recovery preserves scope and rejects foreign attachments','two-level workspace tree with Kun maintenance excluded','existing session identity locked','new daily sessions always default to local Codex','draft text and attachments stay with original scope','explicit compatibility route preserves Docker identity','search and archived history across workspaces','application preset/project ownership and source preserved','workspace deep links and managed workspace creation','stale response cannot steal navigation']}));
  dom.window.close();
 })().catch(e=>{console.error(e);dom.window.close();process.exitCode=1});

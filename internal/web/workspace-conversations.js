@@ -10,11 +10,11 @@ window.RunDeskConversations = (() => {
   const read = key => {try {return localStorage.getItem(key) || "";} catch {return "";}};
   const write = (key,value) => {try {localStorage.setItem(key,value);} catch {}};
   const ordered = rows => [...rows].sort((a,b) => Number(!!b.pinned)-Number(!!a.pinned) || (b.updated||b.created||"").localeCompare(a.updated||a.created||""));
-  const daily = i => (i?.agentRuntime?.kind || "codex") === "codex";
+  const ordinarySession = s => s.instanceId!=="setup-kun" && !s.traceOrigin && !s.kunCase && !s.kunFork;
   const ordinary = w => w.purpose !== "maintenance";
   const label = (i,kind) => {
     const engine = kind || i?.agentRuntime?.kind || "codex";
-    if (engine === "kun") return "Kun · " + rdText("维护记录");
+    if (engine === "kun") return i?.id==="setup-kun" ? "Kun · "+rdText("维护记录") : i ? "Kun · "+i.name : "Kun";
     if (engine !== "codex") return engine;
     return !i || i.id === "default" ? "Codex" : "Codex · " + i.name;
   };
@@ -32,7 +32,7 @@ window.RunDeskConversations = (() => {
     if (!state.workspaces.some(w => w.id === wid && ordinary(w))) return [];
     const bound = owner(wid);
     return state.instances.filter(i => {
-      if (!daily(i)) return false;
+      if (!dailyAgent(i)) return false;
       if (bound && bound.instanceId !== i.id) return false;
       const p = RunDeskInstances.binding(i.id);
       if (p?.presetId) return p.enabled && (wid === p.workspaceId || bound?.project && bound.instanceId === i.id && bound.presetId === p.presetId);
@@ -43,6 +43,7 @@ window.RunDeskConversations = (() => {
     if (!available(wid).some(i => i.id === iid)) throw Error(rdText("此工作区不能使用所选引擎，请重新选择。"));
     const bound = owner(wid);
     if (bound?.project) return {kind:"application",appId:bound.appId,projectId:bound.projectId,...(bound.presetId?{presetId:bound.presetId}:{})};
+    if(bound && !bound.presetId) return {kind:"application",appId:bound.appId};
     return RunDeskInstances.source(iid,wid);
   }
   function remember(wid,iid,sid) {
@@ -58,7 +59,7 @@ window.RunDeskConversations = (() => {
       return i;
     }
     const wanted = owner(wid)?.instanceId || "default";
-    return choices.find(i => i.id === wanted);
+    return choices.find(i => i.id === wanted) || (!owner(wid) ? choices[0] : undefined);
   }
   function chooseWorkspace(wid) {
     const requested=wid || read(lastWorkspaceKey) || read("rundesk-assistant-workspace");
@@ -74,7 +75,7 @@ window.RunDeskConversations = (() => {
     const requested=work&&state.draftContext===draftKey() ? instance()?.id : undefined;
     const chosen=work&&choose(work.id,requested);
     if(!work)throw Error(rdText("先创建一个工作区，再开始会话。"));
-    if(!chosen)throw Error(rdText("尚无可用 Codex 环境"));
+    if(!chosen)throw Error(rdText("尚无可用执行引擎"));
     if(work.id===current?.id&&chosen.id===instance()?.id)return;
     const key=chosen.id+":"+work.id+":new";
     if((state.uploads.length||state.chosenSkills.length)&&state.draftContext!==key)throw Error(rdText("此工作区不能使用所选引擎，请重新选择。"));
@@ -111,7 +112,7 @@ window.RunDeskConversations = (() => {
       history.replaceState(null,"",work?"#workspace/"+encodeURIComponent(work.id):"#conversations");
       $("#session-scope").value="active";$("#session-search").value="";
       if(!fresh&&work){
-        const sessions=ordered(state.sessions.filter(s=>s.runtimeKind!=="kun"&&s.workspaceId===work.id&&!s.archived&&(!instanceId||s.instanceId===instanceId)));
+        const sessions=ordered(state.sessions.filter(s=>ordinarySession(s)&&s.workspaceId===work.id&&!s.archived&&(!instanceId||s.instanceId===instanceId)));
         const previous=sessions.find(s=>s.id===read(sessionKey(work.id)))||sessions[0];
         if(previous){state.loadingSession=false;return selectSession(previous.id);}
       }
@@ -122,21 +123,66 @@ window.RunDeskConversations = (() => {
       if(g===generation&&selection===state.selection){state.loadingSession=false;renderStatus();}
     }
   }
+  async function switchEngine(iid) {
+    if(state.session || state.loadingSession || state.sending || !ws())return;
+    const wid=ws().id, draft=$("#prompt").value, previous=draftKey();
+    // Keep references such as uploads and selected skills with their owner.
+    // Prefer a nonempty target draft over copying text from another instance.
+    await open(wid,{fresh:true,instanceId:iid,refresh:false});
+    if(!state.session && ws()?.id===wid && instance()?.id===iid && !$("#prompt").value) {
+      const original=state.drafts.get(previous);
+      if(original && !original.uploads.length && !original.skills.length)state.drafts.delete(previous);
+      $("#prompt").value=draft;
+      $("#prompt").dispatchEvent(new Event("input"));
+    }
+  }
   function renderEngine() {
     const tag = $("#session-engine");
     if (!tag) return;
     const s = state.session;
     const i = state.instances.find(i => i.id === (s?.instanceId || instance()?.id));
     const work = ws();
+    if($("#mode") && state.view==="conversation" && !state.demo) $("#mode").textContent=(s?.runtimeKind||i?.agentRuntime?.kind)==="kun"?"KUN":"CODEX";
     newButton.disabled = !work || !choose(work.id) || state.loadingSession || state.sending;
-    tag.textContent = i || s ? label(i, s?.runtimeKind) : rdText("尚无可用 Codex 环境");
-    if (!s) $("#prompt").placeholder = rdText("给 Codex 一个任务…");
+    const picker=$("#conversation-engine-choice");
+    const choices=work ? available(work.id) : [];
+    const canCreate=work && !owner(work.id) && state.identity?.kind==="administrator";
+    tag.textContent = i || s ? label(i, s?.runtimeKind) : rdText("尚无可用执行引擎");
+    tag.title=s ? rdText("此会话的环境已固定；新建会话可选择其他环境。") : "";
+    if(picker) {
+      picker.hidden=!!s || (!canCreate && choices.length<2);
+      tag.hidden=!picker.hidden;
+      if(!picker.hidden) {
+        const options=choices.map(v=>[v.id,label(v)+(v.agentRuntime?.kind==="kun"?" · "+v.agentRuntime.model:"")]);
+        if(canCreate)options.push(["+kun",rdText("＋ 新建 Kun 实例")]);
+        if(!i)options.unshift(["",rdText("选择执行引擎")]);
+        const key=JSON.stringify(options);
+        if(picker.dataset.options!==key) {
+          picker.replaceChildren(...options.map(([value,text])=>el("option",{value,disabled:!value},text)));
+          picker.dataset.options=key;
+        }
+        picker.value=i?.id||"";
+        picker.title=rdText("选择执行引擎");
+        picker.setAttribute("aria-label",picker.title);
+        picker.disabled=!!state.loadingSession || !!state.sending;
+        picker.onchange=()=>safe(async()=>{
+          const next=picker.value;
+          picker.value=i?.id||"";
+          if(next==="+kun") {
+            const selection=state.selection;
+            return editKunInstance(null,saved=>selection===state.selection && switchEngine(saved.id));
+          }
+          await switchEngine(next);
+        });
+      }
+    }
+    if (!s) $("#prompt").placeholder = i?.agentRuntime?.kind==="kun" ? rdText("给 Kun 一个任务…") : rdText("给 Codex 一个任务…");
     if (!work || !i || state.draftRoutingError) $("#send").disabled = true;
   }
   function renderTree() {
     const host=$("#session-list");if(!host)return;
     const selected=ws()?.id,query=$("#session-search").value.trim().toLowerCase(),archived=$("#session-scope").value==="archived";
-    const rows=ordered(state.sessions.filter(s=>s.runtimeKind!=="kun"&&!!s.archived===archived));
+    const rows=ordered(state.sessions.filter(s=>ordinarySession(s)&&!!s.archived===archived));
     const matching=s=>!query||[s.title,label(state.instances.find(i=>i.id===s.instanceId),s.runtimeKind)].join(" ").toLowerCase().includes(query);
     const scrollTop=host.scrollTop;
     host.replaceChildren();let total=0;

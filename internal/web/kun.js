@@ -1,5 +1,67 @@
-async function renderKunSettings(target){
- target.replaceChildren(el("p",{class:"help"},rdText("日常会话和应用统一使用 Codex。Kun 维护配置请从左侧环境设置进入。")));
+function kunModelFields(config = {}) {
+  const endpoint = el("input",{id:"kun-endpoint",type:"url",placeholder:"http://127.0.0.1:8000/v1",value:config.endpoint||"",required:true});
+  const model = el("input",{id:"kun-model",placeholder:"Qwen3-Coder",value:config.model||"",required:true,maxlength:160});
+  const env = el("input",{id:"kun-key-env",placeholder:"KUN_API_KEY",autocomplete:"off",pattern:"[A-Za-z_][A-Za-z0-9_]{0,127}",value:config.apiKeyEnv||""});
+  const write = el("input",{id:"kun-write",type:"checkbox",checked:!!config.allowWrite});
+  const steps = el("input",{type:"number",min:1,max:100,value:config.maxSteps||20,required:true});
+  const timeout = el("input",{type:"number",min:1,max:600,value:config.timeoutSeconds||120,required:true});
+  const fields = el("fieldset",{class:"kun-engine-fields"},
+    el("label",{},rdText("模型服务地址（OpenAI 兼容）"),endpoint),
+    el("label",{},rdText("模型名称"),model),
+    el("label",{},rdText("密钥环境变量名（可选）"),env),
+    el("p",{class:"help"},rdText("只填 RunDesk 服务进程可读取的变量名，请勿粘贴密钥。")),
+    el("label",{class:"key-choice"},write,rdText("允许 Kun 写入工作区文件")),
+    el("details",{},el("summary",{},rdText("执行限制")),el("label",{},rdText("最大步数"),steps),el("label",{},rdText("请求超时（秒）"),timeout)),
+    el("p",{class:"help"},rdText("Kun 在本机运行，支持文本和工具调用。")+(config.allowBash?rdText(" 此实例已开启主机 Bash。"):rdText(" Bash 已关闭。"))));
+  return {fields,value:()=>({...config,kind:"kun",endpoint:endpoint.value.trim(),model:model.value.trim(),apiKeyEnv:env.value.trim(),allowWrite:write.checked,maxSteps:Number(steps.value),timeoutSeconds:Number(timeout.value)})};
+}
+
+function editKunInstance(current, onSaved) {
+  if (state.identity?.kind!=="administrator" || current && (!dailyAgent(current)||current.agentRuntime?.kind!=="kun")) return;
+  const d=el("dialog",{class:"application-register kun-engine-dialog","aria-labelledby":"kun-engine-title"});
+  const name=el("input",{id:"kun-instance-name",required:true,maxlength:160,value:current?.name||"",placeholder:rdText("例如 本地开发"),disabled:!!current});
+  const config=kunModelFields(current?.agentRuntime);
+  const error=el("p",{class:"error",role:"alert"});
+  const close=button(rdText("关闭"),()=>d.close(),"quiet");
+  const submit=el("button",{type:"submit",class:"primary",id:"kun-instance-save"},rdText("保存"));
+  const form=el("form",{},el("div",{class:"dialog-head"},el("h2",{id:"kun-engine-title"},current?rdText("配置 Kun 引擎"):rdText("新建 Kun 实例")),close),
+    el("label",{},rdText("实例名称"),name),config.fields,error,submit);
+  form.onsubmit=async event=>{
+    event.preventDefault();
+    if (submit.disabled) return;
+    submit.disabled=close.disabled=true;
+    error.textContent="";
+    let saved;
+    try {
+      saved=current
+        ? await api("/instances/"+encodeURIComponent(current.id)+"/agent-runtime",{method:"PUT",body:{revision:current.revision,config:config.value()}})
+        : await api("/instances",{method:"POST",body:{name:name.value.trim(),agentRuntime:config.value()}});
+    } catch (e) { error.textContent=e.message; return; }
+    finally { submit.disabled=close.disabled=false; }
+    state.instances=[...state.instances.filter(i=>i.id!==saved.id),saved];
+    d.close();
+    await safe(()=>onSaved(saved));
+  };
+  d.oncancel=e=>{if(submit.disabled)e.preventDefault();};
+  d.onclose=()=>d.remove();
+  d.append(form);document.body.append(d);d.showModal();
+}
+
+async function renderKunSettings(target) {
+  const i=instance();
+  if (!dailyAgent(i)||i.agentRuntime?.kind!=="kun") {
+    target.replaceChildren(el("p",{class:"help"},rdText("请在环境设置中管理维护助手。")));
+    return;
+  }
+  const cfg=i.agentRuntime;
+  target.replaceChildren(el("section",{class:"card model-settings"},
+    el("h3",{},"Kun · "+i.name),el("p",{},cfg.model),el("code",{},cfg.endpoint),
+    el("p",{class:"help"},cfg.allowWrite?rdText("允许 Kun 写入工作区文件"):rdText("只读")),
+    el("p",{class:"help"},rdText("修改配置会影响此实例后续执行。已有会话保留原模型。")),
+    button(rdText("配置 Kun 引擎"),()=>editKunInstance(i,async saved=>{
+      if(!state.session && instance()?.id===saved.id)updateWorkspaceLabel();
+      await renderKunSettings(target);renderStatus();
+    }),"primary")));
 }
 
 async function refreshKunApproval(sid){

@@ -91,7 +91,7 @@ func NewHandler(m *Manager, token string, local bool, publicOrigin ...string) ht
 		writeJSON(w, 200, map[string]bool{"ok": true})
 	})
 	mux.HandleFunc("GET /api/meta", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, 200, map[string]any{"name": "RunDesk", "version": Version, "apiVersions": []string{"v1"}, "demo": m.Demo, "protocol": "Codex App Server / Kun JSONL", "capabilities": []string{"kun", "kun-devtools", "unified-debug-workbench", "llm-http-observation", "debug-service", "debug-mcp-readonly", "instances", "sessions", "conversation-rounds", "trace-timing", "trace", "events", "approvals", "skills", "mcp", "notes", "files", "api-v1", "idempotency", "configuration-summary", "application-metadata", "proactive-bots-v1", "proactive-source-checks-v1", "application-connect", "application-runtime", "application-runtime-presets", "application-project-environments", "application-runtime-diagnostics", "mcp-server-approval-policy", "reply-feedback", "applications", "skill-bundles", "skill-center", "skill-checks", "skill-local-snapshots", "skill-diagnostics", "task-recovery", "native-retry-status", "task-queue", "schedules", "application-credentials", "docker-environments", "image-catalog", "setup-runtime-images", "build-center", "build-workbench", "docker-model-discovery", "codex-provider-config", "dynamic-image-recipes", "image-lifecycle", "native-plugin-inspection", "build-assistant", "member-project-access", "personal-file-library", "collaboration", "a2a-0.3-jsonrpc", "gitea-blackboard"}})
+		writeJSON(w, 200, map[string]any{"name": "RunDesk", "version": Version, "apiVersions": []string{"v1"}, "demo": m.Demo, "protocol": "Codex App Server / Kun JSONL", "capabilities": []string{"kun", "daily-agent-selection", "kun-application-presets", "kun-devtools", "unified-debug-workbench", "llm-http-observation", "debug-service", "debug-mcp-readonly", "instances", "sessions", "conversation-rounds", "trace-timing", "trace", "events", "approvals", "skills", "mcp", "notes", "files", "api-v1", "idempotency", "configuration-summary", "application-metadata", "proactive-bots-v1", "proactive-source-checks-v1", "application-connect", "application-runtime", "application-runtime-presets", "application-project-environments", "application-runtime-diagnostics", "mcp-server-approval-policy", "reply-feedback", "applications", "skill-bundles", "skill-center", "skill-checks", "skill-local-snapshots", "skill-diagnostics", "task-recovery", "native-retry-status", "task-queue", "schedules", "application-credentials", "docker-environments", "image-catalog", "setup-runtime-images", "build-center", "build-workbench", "docker-model-discovery", "codex-provider-config", "dynamic-image-recipes", "image-lifecycle", "native-plugin-inspection", "build-assistant", "member-project-access", "personal-file-library", "collaboration", "a2a-0.3-jsonrpc", "gitea-blackboard"}})
 	})
 	mux.HandleFunc("GET /api/workspaces", func(w http.ResponseWriter, r *http.Request) {
 		if k := principal(r); k != nil {
@@ -153,6 +153,7 @@ func NewHandler(m *Manager, token string, local bool, publicOrigin ...string) ht
 		var v struct {
 			WorkspaceID   string `json:"workspaceId"`
 			InstanceID    string `json:"instanceId"`
+			RuntimeKind   string `json:"runtimeKind"`
 			Title         string
 			Model         string
 			Source        SessionSource   `json:"source"`
@@ -164,13 +165,13 @@ func NewHandler(m *Manager, token string, local bool, publicOrigin ...string) ht
 		var result Session
 		var e error
 		if v.TraceAnalysis != nil {
-			if v.WorkspaceID != "" || v.InstanceID != "" || v.Model != "" || v.Title != "" || v.Source.Kind != "" || v.Source.AppID != "" || v.Source.TaskID != "" {
+			if v.RuntimeKind != "" || v.WorkspaceID != "" || v.InstanceID != "" || v.Model != "" || v.Title != "" || v.Source.Kind != "" || v.Source.AppID != "" || v.Source.TaskID != "" {
 				e = failure(400, "invalid_trace_analysis", "轨迹问答使用系统维护配置，请勿同时指定日常会话的模型与环境")
 			} else {
 				result, e = m.CreateMaintenanceTraceAnalysis(*v.TraceAnalysis)
 			}
 		} else {
-			result, e = m.CreateSessionWithSource(v.WorkspaceID, v.Title, v.Model, v.InstanceID, v.Source)
+			result, e = m.createDailySession(v.WorkspaceID, v.Title, v.Model, v.InstanceID, v.Source, v.RuntimeKind)
 		}
 		respond(w, result, e)
 	})

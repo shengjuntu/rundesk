@@ -15,12 +15,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	kc "github.com/your-org/kun/sdk/client"
-	p "github.com/your-org/kun/sdk/protocol"
 	"github.com/shengjuntu/rundesk/internal/observeproxy"
 	"github.com/shengjuntu/rundesk/internal/redaction"
 	"github.com/shengjuntu/rundesk/internal/rpc"
 	"github.com/shengjuntu/rundesk/internal/store"
+	kc "github.com/your-org/kun/sdk/client"
+	p "github.com/your-org/kun/sdk/protocol"
 )
 
 type Workspace struct {
@@ -415,15 +415,18 @@ func (m *Manager) CreateSession(wid, title, model string, ids ...string) (Sessio
 	return m.CreateSessionWithSource(wid, title, model, instanceID(ids), SessionSource{})
 }
 func (m *Manager) CreateSessionWithSource(wid, title, model, iid string, source SessionSource) (Session, error) {
+	return m.createDailySession(wid, title, model, iid, source, "")
+}
+func (m *Manager) createDailySession(wid, title, model, iid string, source SessionSource, expected string) (Session, error) {
 	if err := m.requireDailyInstance(iid); err != nil {
 		return Session{}, err
 	}
 	if err := m.requireDailyWorkspace(wid); err != nil {
 		return Session{}, err
 	}
-	return m.createSession(wid, title, model, iid, source, nil)
+	return m.createSession(wid, title, model, iid, source, nil, expected)
 }
-func (m *Manager) prepareSession(wid, title, model, iid string, source SessionSource, origin *TraceOrigin) (Session, error) {
+func (m *Manager) prepareSession(wid, title, model, iid string, source SessionSource, origin *TraceOrigin, expected ...string) (Session, error) {
 	if err := source.validate(); err != nil {
 		return Session{}, err
 	}
@@ -436,6 +439,9 @@ func (m *Manager) prepareSession(wid, title, model, iid string, source SessionSo
 	i, err := m.Instance(iid)
 	if err != nil {
 		return Session{}, err
+	}
+	if len(expected) > 0 && expected[0] != "" && expected[0] != runtimeKind(i.AgentRuntime.Kind) {
+		return Session{}, failure(409, "runtime_mismatch", "所选引擎与实例不符，请刷新后重试")
 	}
 	if err = m.bindApplicationSource(source, i, wid); err != nil {
 		return Session{}, err
@@ -465,8 +471,8 @@ func (m *Manager) prepareSession(wid, title, model, iid string, source SessionSo
 	}
 	return s, nil
 }
-func (m *Manager) createSession(wid, title, model, iid string, source SessionSource, origin *TraceOrigin) (Session, error) {
-	s, e := m.prepareSession(wid, title, model, iid, source, origin)
+func (m *Manager) createSession(wid, title, model, iid string, source SessionSource, origin *TraceOrigin, expected ...string) (Session, error) {
+	s, e := m.prepareSession(wid, title, model, iid, source, origin, expected...)
 	if e != nil {
 		return s, e
 	}

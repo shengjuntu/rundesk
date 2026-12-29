@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.88.0 — 2026-12-29
+
+- Enabled Codex and Kun in ordinary workspaces, queued tasks and authorized application bindings. Added a new-conversation picker, local Kun editor, dedicated application presets and project workspaces.
+- Exposed the selected runtime in tasks and application runtime snapshots. Added an optional `runtimeKind` assertion for session and task creation. Reject stale or mismatched bindings.
+- Kept `setup-kun`, repair workspaces, trace questions and research sessions separate. Preserved engine identity on continuation. The latest turn stays expanded unless the reader folds it.
+- Tested the bundled worker through the browser with a loopback Chat Completions fixture. Kun stays at 0.17.0, protocol 16.
+
 ## 0.87.0 — 2026-12-29
 
 - Added the Kun 0.17.0 worker source under `kun/`. The host and worker now build from the same checkout and share `kun/sdk`. Protocol 16 and existing session storage are unchanged.

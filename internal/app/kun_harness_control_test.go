@@ -39,10 +39,7 @@ func TestKunRuntimeHarnessHTTPAuthorizationAndRecovery(t *testing.T) {
 	admin := "harness-admin-01234567890123456789"
 	h := NewHandler(m, admin, true)
 	res := appRequest(h, "POST", "/api/v1/sessions", string(p.JSON(map[string]string{"workspaceId": w.ID})), runner, "harness-session-01")
-	if res.Code != http.StatusConflict || !strings.Contains(res.Body.String(), "kun_maintenance_only") {
-		t.Fatal(res.Code, res.Body.String())
-	}
-	session := retainedKunApplication(t, m, w.ID, i.ID, a.AppID)
+	session := requireKunApplication(t, res.Code, res.Body.Bytes(), a.AppID)
 	if _, err := m.Start(session.ID, Input{Text: "answer the task"}); err != nil {
 		t.Fatal(err)
 	}

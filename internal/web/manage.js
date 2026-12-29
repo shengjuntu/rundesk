@@ -53,7 +53,7 @@ function renderStatus() {
   const s = state.session;
   const diagnosticOnly=s?.runtimeKind==="kun"&&(!!s.traceOrigin||!!s.kunFork);
   const forkFinished=!!s?.kunFork&&!active(s.status);
-  const maintenanceOnly=s?.runtimeKind==="kun"&&!s.traceOrigin;
+  const maintenanceOnly=!!s&&!s.traceOrigin&&(s.instanceId==="setup-kun"||ws()?.purpose==="maintenance"||!!s.kunCase);
   $("#attach").disabled=diagnosticOnly;$("#skill-picker").disabled=diagnosticOnly;
   $("#session-title").textContent = s?.title || rdText("新会话");
   $("#run-status").textContent = s?.archived
@@ -70,11 +70,11 @@ function renderStatus() {
   $("#send").textContent = steering ? rdText("补充") : "↑";
   $("#stop").disabled = s?.status === "stopping";
   $("#prompt").disabled = maintenanceOnly || forkFinished || state.loadingSession || !!s?.archived;
-  $("#prompt").placeholder = maintenanceOnly ? rdText("Kun 维护与历史记录；日常任务请新建 Codex 会话。") : forkFinished ? "分叉已结束；请从来源创建新预览。" : s?.archived
+  $("#prompt").placeholder = maintenanceOnly ? rdText("此记录仅供查看，请新建普通会话。") : forkFinished ? "分叉已结束；请从来源创建新预览。" : s?.archived
     ? rdText("从会话菜单恢复后，可继续对话。")
     : steering
       ? rdText("补充要求或调整当前任务的方向…")
-      : s?.traceOrigin ? "询问固定来源证据…" : s?.runtimeKind === "kun" ? "给 Kun 一个任务…" : rdText("给 Codex 一个任务…");
+      : s?.traceOrigin ? "询问固定来源证据…" : s?.runtimeKind === "kun" ? rdText("给 Kun 一个任务…") : rdText("给 Codex 一个任务…");
   $("#model").disabled = !!s;
   $("#session-menu").classList.toggle("hidden", !s);
   $("#pin-session").textContent = s?.pinned ? rdText("取消置顶") : rdText("置顶");

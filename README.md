@@ -4,7 +4,7 @@
 
 **A debugging workbench, application connector, and research environment for Agent Harnesses.**
 
-RunDesk makes agent execution observable and usable by applications. Codex executes everyday conversations and application tasks. The independently developed Kun engine handles internal maintenance and trace questions. A shared web workbench and APIs expose tasks, progress, approvals, execution traces, and artifacts.
+RunDesk makes agent execution observable and usable by applications. Choose Codex or Kun for each new conversation and application task. The dedicated Kun maintenance assistant handles repairs and trace questions. A shared web workbench and APIs expose tasks, progress, approvals, execution traces, and artifacts.
 
 An **Agent Harness** is the runtime around a model: it manages context, the execution loop, tools, and runtime state. RunDesk connects applications and developers to that runtime. Skills, plugins, MCP services, and execution environments can be combined for each use case without imposing a fixed workflow.
 
@@ -52,7 +52,7 @@ Start with [Harness controls](docs/KUN-HARNESS.md). The [runtime fork](docs/KUN-
 
 ## Conversations and production environments
 
-Open a workspace and start a conversation with the default Codex. Applications use their authorized runtime presets. Build Center manages recipes, images and reusable production environments. Model, Skills, MCP and plugin settings apply to the environment and workspace shown in the editor.
+Open a workspace, start a new conversation and choose an engine next to the title. Choose **New Kun instance** to configure a Chat Completions endpoint and model. Existing conversations retain their original engine. Applications use their authorized runtime presets. Build Center manages recipes, images and reusable production environments. Model, Skills, MCP and plugin settings apply to the environment and workspace shown in the editor.
 
 An execution instance still has a persistent ID for authorization, configuration and audit. Users can start everyday conversations directly from their workspace. See the [storage contract](docs/STORAGE.md) and [WebUI guide](docs/WEBUI.md).
 
@@ -60,7 +60,7 @@ Administrators can use the [Skill center](docs/SKILL-CENTER.md) to search ClawHu
 
 ## Current source version
 
-**RunDesk 0.87.0 · bundled Kun 0.17.0 · worker protocol 16**
+**RunDesk 0.88.0 · bundled Kun 0.17.0 · worker protocol 16**
 
 The [Kun engine](kun/README.md) now builds from this repository. RunDesk owns the queue, permissions and event history. Each loaded Kun session uses a separate worker with its own execution journal. Both modules use [one SDK](kun/sdk). See [runtime architecture](docs/ARCHITECTURE.md#kun-runtime).
 
@@ -86,7 +86,7 @@ Version 0.67.0 introduced the consolidated guides and test suites and explicit s
 
 New installations use a three-step guide: **find and configure LLM → configure and install Codex → prepare Docker environments**. Docker is optional and setup can be reopened from **Environment setup**. Downloading a ready image, building locally and checking an existing image are distinct choices. A preparation task keeps its failure, Kun repair, candidate builds and verification together; repair completion alone does not prove an image is verified.
 
-Daily conversations and application tasks use Codex; Kun handles installation and recipe repair plus read-only trace questions. Skill extraction and MCP optimization remain future work. Workspaces organize conversations. Ordinary new conversations use the default Codex. Applications may bind several approved environments and create isolated project workspaces. See [WebUI](docs/WEBUI.md), [internal maintenance](docs/MAINTENANCE.md) and [application presets](docs/APPLICATION-RUNTIME-PRESETS.md).
+A dedicated Kun instance handles installation, recipe repair and read-only trace questions. Skill extraction and MCP optimization remain future work. Workspaces organize conversations. New conversations start with the default instance unless you select another one. Applications may bind several approved environments and create isolated project workspaces. See [WebUI](docs/WEBUI.md), [internal maintenance](docs/MAINTENANCE.md) and [application presets](docs/APPLICATION-RUNTIME-PRESETS.md).
 
 Build Center connects **recipe → image → production environment**. Dockerfiles and source lists are editable files, with international and China mirror groups covering pip, conda, npm, Docker, APT, YUM/DNF, Hugging Face and GitHub; each recipe must declare the arguments it supports. Builds freeze their inputs and can reuse matching managed Codex runtimes. Codex provider settings are separate from Kun model discovery and apply to the selected Agent/workspace environment. See [Build Center](docs/BUILD-CENTER.md#build-workbench), [build sources](docs/BUILD-SOURCES.md) and [model providers](docs/CODEX-PROVIDERS.md).
 
@@ -140,7 +140,7 @@ The default worker is next to the host. A saved executable path takes precedence
 
 The preflight command checks the adjacent binary or the explicit `--kun` path without opening a RunDesk database. In setup, **Check active worker** verifies the effective server selection, including any saved path. A successful handshake only confirms protocol compatibility. Configure the model and run the inference and tool-call checks separately.
 
-Kun uses a tool-capable Chat Completions service; Codex uses its native provider and authentication configuration. Daily execution uses Codex environments; Kun configurations serve maintenance and retained research APIs. Existing records retain their identity, while ordinary Kun conversations can no longer receive new daily turns. See [setup and deployment](docs/SETUP.md) for Windows, Docker, and optional Codex installation.
+Kun uses a tool-capable Chat Completions service; Codex uses its native provider and authentication configuration. Use **Applications → Settings** to add a dedicated local Kun preset to an existing application. Choose it under **Tasks → New task**, or authorize the preset for an application key. See the [engine selection guide](docs/AGENT-ENGINES.md). See [setup and deployment](docs/SETUP.md) for Windows, Docker, and optional Codex installation.
 
 ## Choose your path
 

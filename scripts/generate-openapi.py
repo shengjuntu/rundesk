@@ -860,8 +860,8 @@ schemas['ApplicationRuntimeInput']=obj({'instanceId':st(),'workspaceId':st(),'pr
 schemas['ApplicationRuntime']=obj({'appId':st(),'instanceId':st(),'workspaceId':st(),'executionMode':st(enum=['local','docker']),'instanceRevision':integer,'image':st(),'probed':bool_,'modelTested':{'const':False},'accountReady':bool_,'servers':{'type':'object','additionalProperties':arr(st())},'errors':{'type':'object','additionalProperties':st()},'environment':obj({'id':st(),'state':st(),'imageId':st(),'revision':integer,'observedAt':st(),'pendingUpdate':bool_},['id','state','revision','pendingUpdate'])},['appId','instanceId','workspaceId','executionMode','probed','modelTested'])
 for path,method in [('/applications/{appId}/runtime','get'),('/applications/{appId}/runtime/prepare','post')]:
  op=paths[path][method];op['x-administrator-only']=False;op['x-application-scopes']=['read'] if method=='get' else ['read','run']
- op['summary']='读取应用运行环境快照' if method=='get' else '启动或复用管理员选定的 Docker 环境'
- op['description']='仅应用绑定的实例和工作区。GET 不启动容器，状态为最近观察值。POST 需显式传入匹配的 instanceId/workspaceId，可安全重试；不选择镜像、不部署待更新版本、不关闭已有会话、不调用模型。probe=true 检查认证状态与 MCP 工具发现，返回名称而不返回密钥、URL 或宿主路径；探测成功不代表模型或业务质量通过。镜像构建、选择、认证与配置仍需管理员。'
+ op['summary']='读取应用运行环境快照' if method=='get' else '准备 Codex Docker 环境或检查本机 Kun'
+ op['description']='仅应用绑定的实例和工作区。GET 不启动容器，状态为最近观察值。POST 需显式传入匹配的 instanceId/workspaceId，可安全重试；不选择镜像、不部署待更新版本、不关闭已有会话、不调用模型。本机 Kun 检查 worker 和凭据可用性，probe=true 额外验证 worker 握手。Codex Docker 在 probe=true 时检查认证状态与 MCP 工具发现，返回名称而不返回密钥、URL 或宿主路径；探测成功不代表模型或业务质量通过。镜像构建、选择、认证与配置仍需管理员。'
  op['responses']['200']['content']['application/json']['schema']=ref('ApplicationRuntime')
  if method=='post':op['requestBody']={'required':True,'content':{'application/json':{'schema':ref('ApplicationRuntimeInput')}}}
 
@@ -998,7 +998,7 @@ for method,path in [('get','/applications/{appId}/runtime-presets'),('put','/app
  op['x-administrator-only']=method=='put'
  if method=='get':op['x-application-scopes']=['read']
  op['summary']='读取应用批准的运行预设' if method=='get' else '管理员登记或启停应用运行预设'
- op['description']='预设绑定独立 Codex Docker 实例及工作区；创建后归属不可改。禁用保留历史并阻止新执行，已经接收的执行继续。应用凭据仅访问明确授权的精确预设绑定，不因新增预设自动扩权。镜像配置、凭据和工作区创建属于管理员；此接口不构建或运行模型。'
+ op['description']='预设绑定专用 Codex Docker 或本机 Kun 实例及工作区；创建后归属不可改。禁用保留历史并阻止新执行，已经接收的执行继续。应用凭据仅访问明确授权的精确预设绑定，不因新增预设自动扩权。镜像配置、凭据和工作区创建属于管理员；此接口不构建或运行模型。'
  response=arr(ref('ApplicationRuntimePreset')) if method=='get' else ref('ApplicationRuntimePreset')
  op['responses']['200']={'description':'成功','content':{'application/json':{'schema':response}}}
  op['responses']['default']={'description':'归属、修订或权限错误','content':{'application/json':{'schema':ref('Error')}}}
@@ -1606,6 +1606,195 @@ for method,path,summary,body in [
   op['requestBody']={'required':True,'content':{'application/json':{'schema':ref(body)}}}
   op['responses']['409']={'description':'配置版本过期或请求与既有记录冲突。','content':{'application/json':{'schema':ref('Error')}}}
 
-spec={'openapi':'3.1.0','info':{'title':'RunDesk Control API (RDCA)','version':re.search(r'const Version = "([^"]+)"',(root/'internal/app/api_v1.go').read_text()).group(1),'description':'RunDesk Control API（RDCA），RunDesk 自有的应用与管理契约；不依赖 HarnessRouter；附加 UHP /v1 入口共用任务核心，具体范围与限制见 docs/UHP.md，不声明完整规范兼容。/api/v1 为稳定入口；新增可选字段不改变既有语义。应用凭据绑定应用、实例、项目和 scopes；x-administrator-only 标识管理接口，x-application-scopes 标识应用所需权限。任务接收、执行终态和业务评测分开；事件保留后端原生载荷。独立 Kun 0.17.0 / worker 协议 16；Kun 与 Codex 的内部调试能力不同。0.61.0 起日常会话与应用任务仅接受 Codex，Kun 用于维护、轨迹问答及保留的研究 API；普通 Kun 提交返回 kun_maintenance_only。当前应用接入、错误、幂等及示例见 docs/API-V1.md。'},'servers':[{'url':'/api/v1'}],'security':[{'BearerAuth':[]},{'BrowserCookie':[]}],'paths':paths,'components':{'securitySchemes':{'BearerAuth':{'type':'http','scheme':'bearer'},'BrowserCookie':{'type':'apiKey','in':'cookie','name':'rundesk'},'BuildTaskCapability':{'type':'http','scheme':'bearer','description':'仅构建助手MCP接受的短期任务能力，不是管理员或应用令牌。'},'SetupTaskCapability':{'type':'http','scheme':'bearer','description':'仅初始化修复MCP接受的短期任务能力，不是管理员或应用令牌。'}},'schemas':schemas}}
+
+# Preserve the released trace, artifact and bundled-worker fields when
+# regenerating the contract. Both member and administrator routes share them.
+trace_params={'kind': {'schema': {'type': 'string',
+                     'enum': ['overview',
+                              'run',
+                              'events',
+                              'event',
+                              'context',
+                              'tools',
+                              'budget',
+                              'modules',
+                              'breakpoints',
+                              'actions',
+                              'snapshot',
+                              'evidence',
+                              'diff',
+                              'runs',
+                              'steps',
+                              'step',
+                              'issues',
+                              'statistics',
+                              'llm_requests',
+                              'llm_request',
+                              'observations',
+                              'activity',
+                              'transcript',
+                              'artifacts',
+                              'checkpoints',
+                              'diagnosis']}},
+ 'after': {'description': 'events、observations、checkpoints 的宿主事件 ID 下界（不含）。checkpoints '
+                          '按倒序返回元数据，pending 统计区间内本会话实际事件数，向前翻页以 nextThrough 为上界。'},
+ 'through': {'description': '用于 events/event、五种重建查询和 llm_requests/llm_request；省略时固定当前宿主事件上界（event '
+                            '默认不限上界）。后续分页必须原样保留响应 through，包括 0。不接受大于当前已保留最大 ID 的值。 '
+                            'observations/activity 同样固定此宿主上界；显式 0 始终为空快照。 transcript 同样适用。 artifacts '
+                            '只返回该上界内保留的历史版本。'},
+ 'offset': {'description': 'event 为脱敏 JSON 的 Unicode 字符偏移；llm_request 正文为字节偏移，metadata 仅接受 0，*_chunks '
+                           '为采集片段偏移，*_messages 为消息偏移，*_payload '
+                           '为选定消息的字节偏移；runs/steps/issues/llm_requests 为记录偏移。默认 0。 activity 为统一活动的记录偏移。 '
+                           'transcript 同样适用。 artifacts 使用筛选后版本偏移。'},
+ 'limit': {'description': 'events 默认 50、最大 200；event 默认 4000、最大 16000 字符；runs/steps/issues 默认 50、最大 '
+                          '50；llm_requests 默认 25、最大 50；llm_request 正文默认 4000、最大 16000 字节，*_chunks 和 '
+                          '*_messages 默认/最大 50，*_payload 默认 4000、最大 16000 字节。其他 kind 不接受。 '
+                          'observations/activity 默认 50、最大 200。 transcript 同样适用。 transcript 默认 20、最大 '
+                          '50。 artifacts 默认 40，最大 50。'},
+ 'sort': {'schema': {'type': 'string', 'enum': ['recorded', 'duration_desc', 'duration_asc', 'latest']},
+          'description': 'transcript 仅支持 latest，按时间正序取最后一页，不能指定 stepId 或非零 offset。steps/issues 支持 '
+                         'recorded、duration_desc、duration_asc，默认 recorded。'},
+ 'runId': {'description': 'diagnosis 必填。按选定轮次和 through 读取诊断依据、耗时和仅供审核的建议。steps/step/issues/statistics '
+                          '的所属轮次，存在性与 step 归属均核对；llm_requests/llm_request 按已记录 labels.runId '
+                          '精确筛选，不猜测缺失关联。 observations/activity 按明确或有证据重建的轮次筛选，不按时间强行归并跨来源请求。 '
+                          'transcript 同样适用。 artifacts 可按轮次精确筛选。'},
+ 'type': {'description': 'steps/issues/statistics 的准确类型匹配。transcript 可选 command，在分页前筛选命令。artifacts 可选 '
+                         'path，配合 query 精确匹配工作区相对路径。'},
+ 'query': {'description': 'steps/issues/statistics 的脱敏预览字面子串搜索，不是完整输出搜索。 artifacts 对完整相对路径做字面包含匹配。'},
+ 'stepId': {'description': 'step 必填，由 steps 返回的 step-宿主事件ID。transcript 可选，用于定位包含该步骤的页，不与非零 offset 同用。 '
+                           'artifacts 可按关联步骤筛选。'}}
+verified_download=[{'name': 'sha256',
+  'in': 'query',
+  'required': False,
+  'schema': {'type': 'string', 'pattern': '^[0-9a-fA-F]{64}$'},
+  'description': '输出文件下载时核验完整内容，版本不匹配返回 409，来源不可读返回 410。'},
+ {'name': 'verify',
+  'in': 'query',
+  'required': False,
+  'schema': {'type': 'string', 'enum': ['1']},
+  'description': '配合 sha256 仅核验，返回 verified、sha256 和 size。'}]
+for prefix in ('','/member/{grantId}'):
+ op=paths[prefix+'/sessions/{sid}/debug/query']['get']
+ for param in op['parameters']:
+  param.update(trace_params.get(param['name'],{}))
+ op['description']=op['description'].replace('TranscriptPage；仅接受','TranscriptPage；可使用').replace('runId/offset/limit，默认 20','runId/offset/limit/type/stepId，默认 20')
+ op['description']+=' artifacts 要求应用凭据同时具备 read 和 files 权限，按固定快照读取制品版本和可核对的写入来源，不访问当前文件。'
+ params=paths[prefix+'/workspaces/{wid}/file']['get']['parameters']
+ if not any(p['name']=='verify' for p in params):
+  params[-1:-1]=verified_download
+collaboration_fields={'dependencies': {'type': 'object',
+                  'description': 'Recorded scheduling prerequisites by work ID. Empty list for the '
+                                 'first leader. Absent for older work.',
+                  'additionalProperties': {'type': 'array', 'items': {'type': 'string'}}},
+ 'taskTimings': {'type': 'object',
+                 'description': 'Local queue timestamps by work ID when retained. No inferred remote '
+                                'execution time.',
+                 'additionalProperties': {'type': 'object',
+                                          'properties': {'created': {'type': 'string',
+                                                                     'format': 'date-time'},
+                                                         'startedAt': {'type': 'string',
+                                                                       'format': 'date-time'},
+                                                         'finishedAt': {'type': 'string',
+                                                                        'format': 'date-time'}}}},
+ 'history': {'type': 'array',
+             'maxItems': 256,
+             'description': 'Ordered scheduler observations. Each changes map contains the new task '
+                            'state by work ID. The first entry is a complete checkpoint.',
+             'items': {'type': 'object',
+                       'required': ['at', 'status', 'rounds'],
+                       'properties': {'at': {'type': 'string'},
+                                      'status': {'type': 'string'},
+                                      'rounds': {'type': 'integer'},
+                                      'changes': {'type': 'object',
+                                                  'additionalProperties': {'type': 'object',
+                                                                           'required': ['status'],
+                                                                           'properties': {'status': {'type': 'string'},
+                                                                                          'handled': {'type': 'boolean'},
+                                                                                          'returned': {'type': 'boolean'}}}}}}},
+ 'historyTruncated': {'type': 'boolean'}}
+for route in ('/collaborations','/collaborations/{cid}'):
+ response=paths[route]['get']['responses']['200']['content']['application/json']['schema']
+ response.get('items',response)['properties'].update(collaboration_fields)
+paths['/setup/check']['post']['requestBody']['content']['application/json']['schema']['properties']['kind']={'type': 'string',
+ 'enum': ['kun', 'kun-worker', 'bash', 'codex', 'workspace', 'models', 'account', 'mcp', 'docker'],
+ 'description': 'kun-worker performs a temporary hello handshake against the selected executable '
+                'without saving configuration or contacting the model. kun only checks the version '
+                'string.'}
+schemas['DebugStep']['properties'].update({'collaboration': {'description': 'Recorded Codex collaboration observations at each boundary. '
+                                  'Messages and participant lists are bounded previews.',
+                   'type': 'array',
+                   'items': {'type': 'object',
+                             'required': ['eventId', 'phase'],
+                             'properties': {'eventId': {'type': 'integer', 'format': 'int64'},
+                                            'phase': {'type': 'string', 'enum': ['start', 'end']},
+                                            'tool': {'type': 'string'},
+                                            'threadId': {'type': 'string'},
+                                            'senderThreadId': {'type': 'string'},
+                                            'prompt': {'type': 'string'},
+                                            'receiverThreadIds': {'type': 'array',
+                                                                  'maxItems': 32,
+                                                                  'items': {'type': 'string'}},
+                                            'states': {'type': 'array',
+                                                       'maxItems': 32,
+                                                       'items': {'type': 'object',
+                                                                 'required': ['threadId'],
+                                                                 'properties': {'threadId': {'type': 'string'},
+                                                                                'status': {'type': 'string'},
+                                                                                'message': {'type': 'string'}}}},
+                                            'truncated': {'type': 'boolean'}}}}})
+schemas['SetupKunStatus']['properties'].update({'runtime': {'type': 'object',
+             'additionalProperties': False,
+             'properties': {'source': {'type': 'string', 'enum': ['cli', 'configured', 'bundled']},
+                            'path': {'type': 'string'},
+                            'bundledPath': {'type': 'string'},
+                            'installed': {'type': 'boolean'},
+                            'expectedProtocol': {'type': 'integer'},
+                            'bundledVersion': {'type': 'string'}},
+             'required': ['source',
+                          'path',
+                          'bundledPath',
+                          'installed',
+                          'expectedProtocol',
+                          'bundledVersion']}})
+schemas['SetupKunStatus']['required']=['configured',
+ 'available',
+ 'ready',
+ 'instanceId',
+ 'workspaceId',
+ 'revision',
+ 'kunPath',
+ 'worker',
+ 'endpoint',
+ 'model',
+ 'runtime']
+schemas['TranscriptEntry']['properties'].update({'repeatKey': {'type': 'string',
+               'description': 'Opaque equality key for adjacent successful operations. Results may '
+                              'differ.'},
+ 'command': {'type': 'object',
+             'required': ['line', 'outputKnown'],
+             'properties': {'line': {'type': 'string'},
+                            'directory': {'type': 'string'},
+                            'exitCode': {'type': 'integer'},
+                            'outputKnown': {'type': 'boolean'},
+                            'timedOut': {'type': 'boolean'},
+                            'cancelled': {'type': 'boolean'},
+                            'truncated': {'type': 'boolean'}}}})
+
+# Keep the stable field ordering in the published schema.
+props=schemas['DebugStep']['properties']
+props['workerSequences']=props.pop('workerSequences')
+props=schemas['TranscriptEntry']['properties']
+schemas['TranscriptEntry']['properties']={'repeatKey':props.pop('repeatKey'),'command':props.pop('command'),**props}
+
+# v0.88.0: the selected instance owns its engine. A client may assert its kind.
+engine=st(enum=['codex','kun'])
+expected={**engine,'description':'可选的引擎校验。与目标实例不符时返回 409 runtime_mismatch，不能改变应用授权或迁移已有会话。'}
+schemas["CreateSession"]["oneOf"][0]["properties"]["runtimeKind"]=expected
+schemas["TaskSpec"]["properties"]["runtimeKind"]=expected
+schemas["InstanceInput"]["properties"]["agentRuntime"]={**ref("KunConfig"),"description":"仅 POST 创建时可指定。省略使用 Codex。已有实例通过 agent-runtime 接口修改。"}
+schemas["ApplicationRuntime"]["properties"].update(runtimeKind=engine,engineVersion=st(),protocolVersion=integer,presetRevision=integer,presetEnabled=bool_)
+schemas["ApplicationRuntimePreset"]["properties"]["runtimeKind"]={**engine,"description":"旧预设缺省为 codex"}
+
+spec={'openapi':'3.1.0','info':{'title':'RunDesk Control API (RDCA)','version':re.search(r'const Version = "([^"]+)"',(root/'internal/app/api_v1.go').read_text()).group(1),'description':'RunDesk Control API（RDCA），RunDesk 自有的应用与管理契约；不依赖 HarnessRouter；附加 UHP /v1 入口共用任务核心，具体范围与限制见 docs/UHP.md，不声明完整规范兼容。/api/v1 为稳定入口；新增可选字段不改变既有语义。应用凭据绑定应用、实例、项目和 scopes；x-administrator-only 标识管理接口，x-application-scopes 标识应用所需权限。任务接收、执行终态和业务评测分开；事件保留后端原生载荷。独立 Kun 0.17.0 / worker 协议 16；Kun 与 Codex 的内部调试能力不同。0.88.0 起可按 instanceId 选择 Codex 或 Kun，应用按授权绑定或 presetId 路由。setup-kun 与维护工作区保留专用。当前应用接入、错误、幂等及示例见 docs/API-V1.md。'},'servers':[{'url':'/api/v1'}],'security':[{'BearerAuth':[]},{'BrowserCookie':[]}],'paths':paths,'components':{'securitySchemes':{'BearerAuth':{'type':'http','scheme':'bearer'},'BrowserCookie':{'type':'apiKey','in':'cookie','name':'rundesk'},'BuildTaskCapability':{'type':'http','scheme':'bearer','description':'仅构建助手MCP接受的短期任务能力，不是管理员或应用令牌。'},'SetupTaskCapability':{'type':'http','scheme':'bearer','description':'仅初始化修复MCP接受的短期任务能力，不是管理员或应用令牌。'}},'schemas':schemas}}
 (root/'internal/app/openapi.json').write_text(json.dumps(spec,ensure_ascii=False,indent=2)+'\n')
 print(f'{len(paths)} paths, {sum(len(v) for v in paths.values())} operations')

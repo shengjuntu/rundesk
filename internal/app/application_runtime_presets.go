@@ -16,7 +16,15 @@ import (
 
 // Runtime presets approve a dedicated execution identity, rather than allowing
 // applications to supply container images or reconfigure a shared environment.
+// Docker Codex and local Kun have different isolation guarantees.
+// A preset never accepts a caller-selected image, executable or endpoint.
+func supportedApplicationEngine(i Instance) bool {
+	kind, mode := runtimeKind(i.AgentRuntime.Kind), i.Execution.normalized().Mode
+	return i.ID != setupKunInstanceID && (kind == "codex" && mode == "docker" || kind == "kun" && mode == "local")
+}
+
 type ApplicationRuntimePreset struct {
+	RuntimeKind string `json:"runtimeKind,omitempty"`
 	ID          string `json:"id"`
 	AppID       string `json:"appId"`
 	Name        string `json:"name"`
@@ -135,10 +143,13 @@ func (m *Manager) PutApplicationRuntimePreset(appID, presetID string, in Applica
 	if e != nil {
 		return empty, e
 	}
-	if runtimeKind(instance.AgentRuntime.Kind) != "codex" || instance.Execution.normalized().Mode != "docker" {
-		return empty, failure(409, "runtime_preset_requires_docker", "预设需要已配置的专用 Codex Docker 实例")
+	if e = m.requireDailyInstance(instance.ID); e != nil {
+		return empty, e
 	}
-	if _, e = m.Workspace(in.WorkspaceID); e != nil {
+	if !supportedApplicationEngine(instance) {
+		return empty, failure(409, "runtime_preset_requires_docker", "预设需要专用 Codex Docker 或本机 Kun 实例")
+	}
+	if e = m.requireDailyWorkspace(in.WorkspaceID); e != nil {
 		return empty, e
 	}
 	w, e := m.Workspace(in.WorkspaceID)
@@ -247,8 +258,8 @@ func (m *Manager) PutApplicationRuntimePreset(appID, presetID string, in Applica
 	if in.Enabled != nil {
 		enabled = *in.Enabled
 	}
-	next := ApplicationRuntimePreset{ID: presetID, AppID: appID, Name: strings.TrimSpace(in.Name), Description: in.Description, InstanceID: in.InstanceID, WorkspaceID: in.WorkspaceID, Enabled: enabled, Revision: 1, Created: store.Now()}
-	if e = m.Store.Put("application-runtime-preset-path", applicationPresetKey(appID, presetID), map[string]string{"path": canonical}); e != nil {
+	next := ApplicationRuntimePreset{RuntimeKind: runtimeKind(instance.AgentRuntime.Kind), ID: presetID, AppID: appID, Name: strings.TrimSpace(in.Name), Description: in.Description, InstanceID: in.InstanceID, WorkspaceID: in.WorkspaceID, Enabled: enabled, Revision: 1, Created: store.Now()}
+	if e = m.Store.Put("application-runtime-preset-path", applicationPresetKey(appID, presetID), map[string]string{"path": canonical, "engine": next.RuntimeKind}); e != nil {
 		return empty, e
 	}
 	return next, m.Store.Put("application-runtime-preset", applicationPresetKey(appID, presetID), next)
@@ -335,8 +346,8 @@ func (m *Manager) checkApplicationPresetResources(p ApplicationRuntimePreset) er
 	if e != nil {
 		return e
 	}
-	if runtimeKind(i.AgentRuntime.Kind) != "codex" || i.Execution.normalized().Mode != "docker" {
-		return failure(409, "runtime_preset_requires_docker", "预设必须保持专用 Codex Docker 运行方式")
+	if !supportedApplicationEngine(i) || runtimeKind(frozen["engine"]) != runtimeKind(i.AgentRuntime.Kind) {
+		return failure(409, "runtime_preset_requires_docker", "预设必须保持登记时的引擎和运行方式")
 	}
 	return nil
 }

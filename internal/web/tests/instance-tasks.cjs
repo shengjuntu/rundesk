@@ -33,13 +33,14 @@ function fields(spec){const f=w.RunDeskTasks.taskFields(spec);holder.replaceChil
 const change=(id,value)=>{$('#'+id).value=value;$('#'+id).onchange()};
 const normalize=value=>JSON.parse(JSON.stringify(value));
 (async()=>{
- $('#instance').value='free';let f=fields();assert.equal(f.value().instanceId,'default');assert(!$('#task-instance').closest('details').open);assert.equal($('#task-instance').options.length,6);$('#instance').value='default';
+ $('#instance').value='free';let f=fields();assert.equal(f.value().instanceId,'default');assert(!$('#task-instance').closest('details'));assert.equal($('#task-instance').options.length,7);$('#instance').value='default';
  change('task-instance','free');let value=f.value();assert.equal(value.instanceId,'free');assert.equal(value.workspaceId,'free-w');assert.deepEqual(normalize(value.source),{kind:'human'});
  assert(![...$('#task-workspace').options].some(o=>['preset-w','disabled-w','foreign-w'].includes(o.value)),'reserved workspace offered to independent Docker instance');
- assert(![...$('#task-instance').options].some(o=>o.value==='kun'));
- f=fields({instanceId:'kun',workspaceId:'loose-w'});assert.throws(()=>f.value(),/Kun 仅用于内部维护/);f=fields();
+ assert([...$('#task-instance').options].some(o=>o.value==='kun'));
+ f=fields({instanceId:'kun',workspaceId:'loose-w'});assert.equal(f.value().runtimeKind,'kun');assert.equal(f.value().instanceId,'kun');f=fields();
  change('task-instance','preset');value=f.value();assert.deepEqual(normalize(value.source),{kind:'application',appId:'video',presetId:'video-use'});assert.equal(value.workspaceId,'preset-w');assert($('#task-workspace').disabled);
- change('task-app','');assert.equal(f.value().source.presetId,'video-use','preset identity was cleared by choosing manual source');
+ assert($('#task-instance option[value="free"]').hidden,'unrelated instance offered for an app');
+ change('task-app','');assert.equal(f.value().instanceId,'default');assert.equal(f.value().source.kind,'human','manual source retained a preset binding');
  change('task-instance','free');assert.equal($('#task-app').value,'');assert.equal($('#task-preset').value,'');assert(!$('#task-workspace').disabled);assert.equal(f.value().instanceId,'free');
  change('task-app','video');assert.equal(f.value().instanceId,'base');change('task-preset','video-use');assert.equal(f.value().instanceId,'preset');
  change('task-instance','disabled');assert.throws(()=>f.value(),/已停用/,'disabled preset accepted a new task');
@@ -55,6 +56,6 @@ const normalize=value=>JSON.parse(JSON.stringify(value));
  $('#queue-settings').click();const form=$('#queue-max').closest('form');assert(form.textContent.includes('Instance free'));assert(form.textContent.includes('Instance kun'));await form.onsubmit({preventDefault(){}});
  const queue=requests.find(r=>r.method==='PUT'&&r.route==='/queue').body;assert.equal(queue.perInstance.free,3);assert.equal(queue.perInstance.retired,4,'unlisted historical limit was erased');
  assert(!requests.some(r=>r.route.includes('/actions')||r.method==='POST'&&r.route==='/environments'),'configuration form started or created an environment');
- console.log(JSON.stringify({passed:true,checks:['Codex task choices; all instance concurrency limits retained','Codex human tasks; legacy Kun rejected','preset identity, disabled and missing history','reserved workspace rejection','actual task POST retains chosen target','queue labels and unrelated limits'],scope:'shipped JavaScript in JSDOM with API fixtures; no browser, model or Docker'}));
+ console.log(JSON.stringify({passed:true,checks:['Codex task choices; all instance concurrency limits retained','Codex and Kun task selection','preset identity, disabled and missing history','reserved workspace rejection','actual task POST retains chosen target','queue labels and unrelated limits'],scope:'shipped JavaScript in JSDOM with API fixtures; no browser, model or Docker'}));
  dom.window.close();
 })().catch(e=>{console.error(e);dom.window.close();process.exitCode=1});

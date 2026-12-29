@@ -11,38 +11,30 @@ import (
 	p "github.com/your-org/kun/sdk/protocol"
 )
 
-// Retained runtime tests create host-owned/legacy records explicitly. They do
-// not use the retired public daily-conversation admission for their fixtures.
+// Isolated internal fixtures exercise host-owned execution paths.
 func createInternalSessionFixture(m *Manager, wid, title, model string, ids ...string) (Session, error) {
 	return m.createSession(wid, title, model, instanceID(ids), SessionSource{}, nil)
 }
 
-// Simulate retained records created before daily Kun admission was retired.
-func retainedKunApplication(t *testing.T, m *Manager, wid, iid, appID string) Session {
+func requireKunApplication(t *testing.T, status int, body []byte, appID string) Session {
 	t.Helper()
-	session, err := createInternalSessionFixture(m, wid, "legacy application", "", iid)
-	if err != nil {
-		t.Fatal(err)
+	var s Session
+	if status != 200 || json.Unmarshal(body, &s) != nil || s.ID == "" || s.RuntimeKind != "kun" || s.Source.Kind != "application" || s.Source.AppID != appID {
+		t.Fatal(status, string(body))
 	}
-	session.Source = SessionSource{Kind: "application", AppID: appID}
-	if err = m.update(session.ID, func(s *Session) { s.Source = session.Source }); err != nil {
-		t.Fatal(err)
-	}
-	return session
+	return s
 }
 
 func TestMaintenanceDailyAdmissionAndHistoricalRead(t *testing.T) {
-	m := testManager(t)
-	m.Demo = false
-	i, err := m.CreateInstance(InstancePatch{Name: "Internal Kun"})
+	m, _ := setupAgentFixture(t)
+	i, err := m.Instance(setupKunInstanceID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	i, err = m.SetAgentRuntime(i.ID, i.Revision, p.Config{Kind: "kun", Endpoint: "http://127.0.0.1:1/v1", Model: "fixture"})
+	w, err := m.CreateWorkspace("ordinary", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := m.Workspaces()[0]
 	if _, err = m.CreateSession(w.ID, "daily", "", i.ID); err == nil {
 		t.Fatal("daily Kun admitted")
 	}

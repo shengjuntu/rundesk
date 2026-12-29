@@ -35,14 +35,27 @@ func (m *Manager) kunWorker() kunworker.Selection {
 
 func (m *Manager) kunExecutable() string { return m.kunWorker().Path }
 
-func (m *Manager) SetAgentRuntime(id string, revision int, config p.Config) (Instance, error) {
-	config = config.Normalized()
+func (m *Manager) validateInstanceRuntime(v Instance, config p.Config) error {
 	if m.Demo && config.Kind == "kun" {
-		return Instance{}, failure(400, "demo_no_model_calls", "Demo 模式不调用真实模型，请正常启动 RunDesk 后配置 Kun")
+		return failure(400, "demo_no_model_calls", "Demo 模式不调用真实模型，请正常启动 RunDesk 后配置 Kun")
 	}
 	if e := config.Validate(); e != nil {
-		return Instance{}, failure(400, "invalid_kun_config", e.Error())
+		return failure(400, "invalid_kun_config", e.Error())
 	}
+	if config.Kind == "kun" && v.Execution.normalized().Mode != "local" {
+		return failure(400, "kun_local_only", "Kun 仅支持本机 worker")
+	}
+	if config.AllowWrite && v.Permissions.normalized().Sandbox == "read-only" {
+		return failure(400, "kun_read_only", "实例为只读，不能启用写文件")
+	}
+	if config.AllowBash && v.Permissions.normalized().Sandbox != "danger-full-access" {
+		return failure(400, "kun_bash_host_permission", "Bash 使用宿主权限；请先将实例权限设为完整访问，再明确启用 Bash")
+	}
+	return nil
+}
+
+func (m *Manager) SetAgentRuntime(id string, revision int, config p.Config) (Instance, error) {
+	config = config.Normalized()
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	v := m.instances[id]
@@ -57,14 +70,8 @@ func (m *Manager) SetAgentRuntime(id string, revision int, config p.Config) (Ins
 			return Instance{}, failure(409, "instance_busy", "请先结束该实例的运行")
 		}
 	}
-	if config.Kind == "kun" && v.Execution.normalized().Mode != "local" {
-		return Instance{}, failure(400, "kun_local_only", "首版 Kun 仅支持本机 worker")
-	}
-	if config.AllowWrite && v.Permissions.normalized().Sandbox == "read-only" {
-		return Instance{}, failure(400, "kun_read_only", "实例为只读，不能启用写文件")
-	}
-	if config.AllowBash && v.Permissions.normalized().Sandbox != "danger-full-access" {
-		return Instance{}, failure(400, "kun_bash_host_permission", "Bash 使用宿主权限；请先将实例权限设为完整访问，再明确启用 Bash")
+	if err := m.validateInstanceRuntime(*v, config); err != nil {
+		return Instance{}, err
 	}
 	next := *v
 	if runtimeKind(next.AgentRuntime.Kind) != config.Kind {

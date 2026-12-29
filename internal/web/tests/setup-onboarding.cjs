@@ -122,7 +122,7 @@ const chooseDockerMode=mode=>{const node=$('[name="onboarding-docker-mode"][valu
   assert.equal(dockerFailure.dataset.serviceState,"timeout");assert(dockerFailure.textContent.includes("vllm-qwen"));assert(dockerFailure.textContent.includes("vllm/vllm-openai:fixture"));assert(dockerFailure.textContent.includes("context deadline exceeded"));
   assert($('[data-service-endpoint="'+badAddress+'"]').closest("article").textContent.includes("模型列表协议不匹配"),"failed explicit probes must remain visible");
   assert($('[data-discovery-container="docker-unexposed"]').textContent.includes("未发布端口"));assert(!$('[data-service-endpoint="docker-unexposed"]'),"unpublished containers are not fake service endpoints");
-  assert($("#setup-onboarding").textContent.includes("日常 Codex 的模型服务单独配置"));assert(!calls.some(row=>row.route==="/setup/model-test"),"discovery and retries must not start inference");
+  assert($("#setup-onboarding").textContent.includes("日常 Codex 和 Kun 的模型服务单独配置"));assert(!calls.some(row=>row.route==="/setup/model-test"),"discovery and retries must not start inference");
   const edit=(selector,value)=>{$(selector).value=value;$(selector).dispatchEvent(new w.Event("input"));};
   edit("#onboarding-endpoint",failedAddress);edit("#onboarding-model","manual-Qwen");edit("#onboarding-key-env","LOCAL_LLM_KEY");
   let releaseDiscovery;discoveryGate=new Promise(resolve=>{releaseDiscovery=resolve;});

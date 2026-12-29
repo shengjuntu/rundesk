@@ -8,8 +8,8 @@ import (
 	"sort"
 	"strings"
 
-	p "github.com/your-org/kun/sdk/protocol"
 	"github.com/shengjuntu/rundesk/internal/store"
+	p "github.com/your-org/kun/sdk/protocol"
 )
 
 const DefaultInstance = "default"
@@ -30,6 +30,7 @@ type Instance struct {
 	restoredEngine restoredEngine
 }
 type InstancePatch struct {
+	AgentRuntime *p.Config    `json:"agentRuntime,omitempty"` // creation only
 	Name         string       `json:"name"`
 	Description  string       `json:"description"`
 	DefaultModel string       `json:"defaultModel"`
@@ -143,6 +144,13 @@ func (m *Manager) CreateInstance(p InstancePatch) (Instance, error) {
 	if p.Permissions != nil {
 		v.Permissions = p.Permissions.normalized()
 	}
+	if p.AgentRuntime != nil {
+		cfg := p.AgentRuntime.Normalized()
+		if err := m.validateInstanceRuntime(v, cfg); err != nil {
+			return Instance{}, err
+		}
+		v.AgentRuntime = cfg
+	}
 	if err := os.MkdirAll(v.CodexHome, 0700); err != nil {
 		return Instance{}, err
 	}
@@ -155,6 +163,9 @@ func (m *Manager) CreateInstance(p InstancePatch) (Instance, error) {
 	return v, nil
 }
 func (m *Manager) PatchInstance(id string, p InstancePatch) (Instance, error) {
+	if p.AgentRuntime != nil {
+		return Instance{}, failure(400, "use_agent_runtime", "请使用独立的引擎设置接口")
+	}
 	if err := validateInstance(p); err != nil {
 		return Instance{}, err
 	}

@@ -83,7 +83,7 @@ window.RunDeskConversationRounds = (() => {
           summary.addEventListener('click',event=>{event.preventDefault();details.open=!details.open;details._focusPinned=false;details.dataset.manualOpen=String(details.open);remember(session.id,value.id,details.open);});details.lastElementChild.addEventListener('focusin',()=>{details._focusPinned=true;});}
         const summary=details.firstElementChild;const heading=value.hasInput&&!value.titleGenerated?value.title:text(value.title);summary.firstElementChild.textContent=heading;summary.lastElementChild.textContent=status(value);summary.title=heading+' · '+status(value);
         if(details.contains(focus)&&focus!==summary)details._focusPinned=true;
-        const saved=prefs.get(value.id),open=details._focusPinned|| (saved===undefined?!['completed','succeeded'].includes(value.status):saved);
+        const saved=prefs.get(value.id),open=details._focusPinned|| (saved===undefined?value.id===session.runId || !['completed','succeeded'].includes(value.status):saved);
         // Attention and active state stay visible in the summary even when a
         // reader deliberately closes an active disclosure.
         if(details.open!==open)details.open=open;details.dataset.manualOpen=String(saved===true||details._focusPinned===true);details.dataset.status=value.status;

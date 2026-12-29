@@ -23,7 +23,7 @@ const api=async(url,options)=>{
 };
 const document={body:el('body'),addEventListener(){},querySelector(){return null;}};
 const state={instances:[instanceValue],session:{id:'session'}};
-const context=vm.createContext({el,button,api,document,state,window:{},instance:()=>instanceValue,rdText:value=>value,console});
+const context=vm.createContext({el,button,api,document,state,window:{},instance:()=>instanceValue,dailyAgent:i=>i.id!=='setup-kun',rdText:value=>value,console});
 for(const name of ['kun-inspect.js','kun-panels.js','kun-debug.js','kun.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'../internal/web',name),'utf8'),context);
 
  const view=context.kunHarnessCompare({sid:'session',getSelected:()=>selected});view.update();
@@ -38,17 +38,20 @@ for(const name of ['kun-inspect.js','kun-panels.js','kun-debug.js','kun.js'])vm.
  const layers=context.kunRenderLayers({...target,revision:2},null,[evidence],()=>{});
  assert(layers.textContent.includes('<script>literal plan</script>'));assert(!layers.querySelector('script'));assert(byText(layers,'证据 #11'));
  const missing=context.kunRenderHarnessComparison({sequence:10,state:{...source,harness:{}}},{sequence:20,state:target});assert(missing.textContent.includes('未记录'),'legacy budget shown as known');
- // Everyday settings now redirect Kun configuration to internal maintenance.
- // The preserved advanced-config serialization assertions live in
- // setup-runtime-test.cjs; runtime policy changes are tested by the next case.
+ // Loading a configured instance is read-only. The editor opens on demand.
  const settings=el('div');await context.renderKunSettings(settings);
- assert(settings.textContent.includes('Kun 维护配置请从左侧环境设置进入'));
- assert.equal(settings.querySelectorAll('form').length,0,'daily settings restored a Kun editor');
+ assert(settings.textContent.includes('fixture'));
+ assert(byText(settings,'配置 Kun 引擎'));
+ instanceValue.id='setup-kun';
+ await context.renderKunSettings(settings);
+ assert(!settings.textContent.includes('fixture'));
+ assert(!byText(settings,'配置 Kun 引擎'));
+ instanceValue.id='instance';
  assert.equal(writes.length,0,'opening daily Kun settings changed configuration');
  const Trace=require('../internal/web/trace-model.js').Model,trace=new Trace();
  const planEvent=event(1,'run-b','model.completed',{step:1,purpose:'plan',message:{content:'proposed plan'}}),actEvent=event(2,'run-b','model.completed',{step:2,purpose:'act',message:{content:'final reply'}});
  trace.ingest([planEvent,actEvent].map(e=>({...e,time:e.data.time})));const traceRows=[...trace.rows.values()];assert.equal(traceRows.filter(r=>r.type==='agentMessage').length,1);assert(traceRows.some(r=>r.title==='Kun 显式规划'));
- const report={version:'0.45.0',passed:true,scope:'Node DOM stub + shipped view code; browser layout not tested',checks:['fixed snapshots and read-only requests','duplicate compare guarded','late response invalidated','missing budget stays unknown','plan literal text and evidence link','daily settings redirect Kun configuration to maintenance without a writable form','timeline does not classify a plan as a reply']};
+ const report={version:'0.45.0',passed:true,scope:'Node DOM stub + shipped view code; browser layout not tested',checks:['fixed snapshots and read-only requests','duplicate compare guarded','late response invalidated','missing budget stays unknown','plan literal text and evidence link','separate ordinary settings and maintenance configuration','timeline does not classify a plan as a reply']};
  return report;
 }
 

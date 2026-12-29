@@ -1,12 +1,12 @@
 # RunDesk Control API（RDCA）v1
 
-RunDesk 自身 API 的名称为 **RunDesk Control API（RDCA）**。本文对应 RunDesk 0.72.0 的契约。基础路径 `/api/v1`；机器可读定义为 `GET /api/v1/openapi.json`，源码为 `internal/app/openapi.json`，由 `scripts/generate-openapi.py` 生成。既有 `/api` 入口保留兼容，新应用使用 v1。
+RunDesk 自身 API 的名称为 **RunDesk Control API（RDCA）**。本文对应 RunDesk 0.88.0 的契约。基础路径 `/api/v1`；机器可读定义为 `GET /api/v1/openapi.json`，源码为 `internal/app/openapi.json`，由 `scripts/generate-openapi.py` 生成。既有 `/api` 入口保留兼容，新应用使用 v1。
 
 RunDesk 不依赖 HarnessRouter。附加 UHP 服务已在 `/v1` 提供入口，与 RDCA 共用任务核心和资源服务；各协议的授权与幂等细节分别定义。本版目标协议为 `2026-10-19`，不声明完整规范兼容，详见 [API 定位](ARCHITECTURE.md#api-position) 和 [UHP 服务与限制](UHP.md)。
 
-## 0.61.0 执行分工
+## 0.88.0 执行引擎
 
-日常会话、队列及应用任务只接受 Codex 配置；Kun 用于内部维护、只读轨迹问答和保留的研究 API。普通 Kun 提交返回 `409 kun_maintenance_only`，维护目录用于普通任务时返回 `maintenance_workspace_reserved`。已有记录不会删除。正常 Codex 轨迹问答需要环境设置中的 Kun 配置，缺少时返回 `maintenance_kun_not_configured`。
+会话与队列按 `instanceId` 选择 Codex 或 Kun。应用按授权绑定或 `source.presetId` 选择实例。可选 `runtimeKind` 只用于校验，不匹配返回 `409 runtime_mismatch`。参阅[请求示例](AGENT-ENGINES.md)。普通提交使用专用 `setup-kun` 时返回 `409 kun_maintenance_only`，维护目录用于普通任务时返回 `maintenance_workspace_reserved`。已有记录不会删除。正常 Codex 轨迹问答需要环境设置中的 Kun 配置，缺少时返回 `maintenance_kun_not_configured`。
 
 `Workspace.purpose` 可选值 `maintenance` 表示宿主管理的维护目录。`TraceOrigin.sourceInstanceId` 与 `sourceWorkspaceId` 保存跨实例诊断的固定来源。`BuildAssistantRun.protocolVersion` 和 `maintenance` 为可选扩展；后者包含计划、各次候选、验证状态与经验编号。不要将任务 `completed` 解释为修复 `verified`，详见[内部维护](MAINTENANCE.md)。
 

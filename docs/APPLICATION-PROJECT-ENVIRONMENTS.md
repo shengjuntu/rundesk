@@ -1,6 +1,6 @@
-# 应用项目与独立 Agent 环境（0.60.0）
+# 应用项目与独立 Agent 环境（0.88.0）
 
-VideoAPP 的用户只选视频项目和制作环境。RunDesk 依据项目 ID 与管理员批准的环境预设创建**独立工作区、容器和 Codex HOME**；同一 Agent 可服务多个项目，任务与产物仍留在各自的工作区。原固定 `instanceId/workspaceId` 的旧应用接口、预设、凭据和历史任务不迁移。
+VideoAPP 的用户只选视频项目和制作环境。RunDesk 依据项目 ID 与管理员批准的环境预设创建独立工作区。Codex Docker 额外创建容器和独立 HOME，本机 Kun 使用专用实例的配置；同一 Agent 可服务多个项目，任务与产物仍留在各自的工作区。原固定 `instanceId/workspaceId` 的旧应用接口、预设、凭据和历史任务不迁移。
 
 从构建镜像添加 Agent 时默认按镜像名称生成简短名字，同名自动加序号，仍可编辑。新建 Docker 容器的技术名称带 Agent 短名和环境唯一编号；已存在容器保持原名称。
 
@@ -39,7 +39,7 @@ Content-Type: application/json
 
 ## 配置和 MCP 项目身份
 
-创建项目环境时，RunDesk 将所选 Agent **当前**环境的 `config.toml`、`auth.json` 和实例 Skills 复制到新 HOME。每个项目有自己的配置快照，后续修改原 Agent 不会自动改写已经创建的项目；涉及凭据轮换或能力更新时要对项目环境单独配置。镜像内的 Skills 与配置仍按容器启动时的 Seed 规则补充缺失文件。项目任务不会共享 Codex 的历史线程或缓存。
+创建 Codex Docker 项目环境时，RunDesk 将所选 Agent **当前**环境的 `config.toml`、`auth.json` 和实例 Skills 复制到新 HOME。每个项目有自己的配置快照，后续修改原 Agent 不会自动改写已经创建的项目；涉及凭据轮换或能力更新时要对项目环境单独配置。镜像内的 Skills 与配置仍按容器启动时的 Seed 规则补充缺失文件。项目任务不会共享 Codex 的历史线程或缓存。
 
 容器创建时由 RunDesk 通过 `VIDEO_APP_PROJECT_ID` 环境变量注入该 VideoAPP 项目编号。镜像提供的 `video_app_media` MCP 应使用 `env_vars` 继承它；管理员给源 Agent 配置 MCP URL 和 Token 即可。若源 `config.toml` 直接设置 `VIDEO_APP_PROJECT_ID = ...`，项目环境创建会报 `application_project_static_mcp`，避免复制固定项目身份。不同项目需要不同的应用侧访问权限时，还须由 VideoAPP 的 MCP 服务校验令牌与当前项目归属；RunDesk 注入项目 ID 不能替代 VideoAPP 自身的权限判断。
 
@@ -48,6 +48,6 @@ Content-Type: application/json
 ## 边界
 
 - 不迁移旧任务；已接收任务继续关联旧资源。
-- 项目环境需要 Codex Docker；Kun 与本机 Agent 不在此契约内。
+- 项目环境支持 Codex Docker 或本机 Kun。Kun 工作区隔离不提供容器沙箱，旧版只接受 Docker 的应用需适配本机引擎。
 - 同一应用凭据可访问其被授权预设下的项目，VideoAPP 必须再按业务用户限制可见项目。
 - 复制的是创建时的配置快照，模型认证、MCP 连通性及视频质量仍需实际联调验收。

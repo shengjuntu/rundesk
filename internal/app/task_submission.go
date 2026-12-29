@@ -154,6 +154,10 @@ func (m *Manager) prepareContinuedTask(sub TaskSubmission) (Task, Session, error
 		return Task{}, s, failure(409, "run_conflict", "会话已切换到其他任务")
 	}
 	spec := sub.Spec
+	if spec.RuntimeKind != "" && spec.RuntimeKind != runtimeKind(s.RuntimeKind) {
+		return Task{}, s, failure(409, "runtime_mismatch", "续接必须使用原会话引擎")
+	}
+	spec.RuntimeKind = runtimeKind(s.RuntimeKind)
 	if (spec.WorkspaceID != "" && spec.WorkspaceID != s.WorkspaceID) || (spec.InstanceID != "" && spec.InstanceID != s.InstanceID) || (spec.Source != (SessionSource{}) && spec.Source != s.Source) {
 		return Task{}, s, failure(409, "session_mismatch", "续接必须沿用会话的项目、实例和来源")
 	}

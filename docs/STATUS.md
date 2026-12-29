@@ -1,6 +1,8 @@
 # 当前能力与后续工作
 
-**RunDesk 0.87.0 / Kun 0.17.0 / worker 协议 16**。完整包默认附带 Kun，两者共用 `kun/sdk`，独立进程运行。引擎和协议版本保持不变。
+**RunDesk 0.88.0 / Kun 0.17.0 / worker 协议 16**。完整包默认附带 Kun，两者共用 `kun/sdk`，独立进程运行。引擎和协议版本保持不变。
+
+0.88.0 上线[双引擎选择](AGENT-ENGINES.md)，覆盖日常会话、任务队列、应用默认绑定和预设、项目工作区。Kun 内核与协议未改动。
 
 0.87.0 完成[源码整合与运行架构整理](ARCHITECTURE.md#kun-runtime)。命令行可离线验证随包程序，初始化页可查看实际选择的 worker、路径与协议，单独复验握手。已有自定义路径继续生效。
 
@@ -38,7 +40,7 @@
 
 0.67.0 的文档／测试整理和配方共享输入继续保留：公共输入位于 `recipes/common/`，每套配方用 `sharedFiles` 声明需要的内容，导出时物化普通文件；本地同名文件覆盖，缺失共享来源明确失败。原始声明不进入冻结锁文件，可再生检查输出继续放在 `build/qa/`。完整旧证据保留在 0.65.0 源码包，详见[验证资料说明](validation/README.md)。已有镜像、实例、会话和冻结构建快照保持原有语义。
 
-当前界面按“工作区 → 会话”组织日常工作，Codex 执行日常会话与应用任务，Kun 负责受限内部维护和只读轨迹问答。初始化分三步，Docker 可选；每个准备任务关联其失败、Kun 修复及候选验证。构建工作台连接配方、镜像与 Agent，模型发现可读取本机 Docker 发布端口；Codex Provider 与 Kun 配置分别管理。操作见[WebUI](WEBUI.md)、[构建中心](BUILD-CENTER.md#build-workbench)、[模型服务](CODEX-PROVIDERS.md)和[维护](MAINTENANCE.md)。
+当前界面按“工作区 → 会话”组织日常工作，Codex 和 Kun 均可执行日常会话与应用任务，专用 Kun 维护助手负责受限内部维护和只读轨迹问答。初始化分三步，Docker 可选；每个准备任务关联其失败、Kun 修复及候选验证。构建工作台连接配方、镜像与 Agent，模型发现可读取本机 Docker 发布端口；Codex Provider 与 Kun 配置分别管理。操作见[WebUI](WEBUI.md)、[构建中心](BUILD-CENTER.md#build-workbench)、[模型服务](CODEX-PROVIDERS.md)和[维护](MAINTENANCE.md)。
 
 以下区分已实现能力、后端契约与待目标环境验收的内容。升级兼容要求见[升级说明](UPGRADING.md)，本版实际检查见[验证范围](VALIDATION.md)。
 

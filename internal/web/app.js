@@ -52,6 +52,14 @@ function toast(text) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => $("#toast").classList.add("hidden"), 6500);
 }
+// An engine is selected by its registered instance. The reserved setup
+// identity is never a template for an ordinary user's model credentials.
+function dailyAgent(i) {
+  if (!i || i.id === "setup-kun") return false;
+  const kind = i.agentRuntime?.kind || "codex";
+  return kind === "codex" || kind === "kun" && (i.execution?.mode || "local") === "local";
+}
+
 function el(tag, attrs = {}, ...children) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -157,7 +165,7 @@ async function boot() {
   $("#app-version").textContent = meta.version ? "v" + meta.version : "";
   $("#toast").classList.add("hidden");
   $("#demo-banner").classList.toggle("hidden", !meta.demo);
-  $("#mode").textContent = meta.demo ? "DEMO" : "CODEX";
+  $("#mode").textContent = meta.demo ? "DEMO" : "RunDesk";
   $("#login").classList.add("hidden");
   state.instances = await api("/instances");
   renderInstanceOptions(rememberedInstance);
@@ -273,13 +281,13 @@ function resetConversation() {
 $("#model").addEventListener("input",()=>{$("#model").dataset.explicitModel="true";});
 async function newSession() {
   window.RunDeskConversations?.ensureDraftContext?.();
-  if(!instance()||!ws())throw Error(rdText("尚无可用 Codex 环境"));
+  if(!instance()||!ws())throw Error(rdText("尚无可用执行引擎"));
   const creationSelection=state.selection;
   const field=$("#model"),chosenModel=field.value.trim(),automaticModel=instance()?.agentRuntime?.kind==="kun"?instance().agentRuntime.model:(instance()?.defaultModel||"");
   const model = field.dataset.explicitModel==="true"||chosenModel!==automaticModel?chosenModel:"";
   const s = await api("/sessions", {
     method: "POST",
-    body: { workspaceId: ws().id, instanceId: instance().id, model, source:window.RunDeskConversations?RunDeskConversations.source(instance().id,ws().id):RunDeskInstances.source(instance().id) },
+    body: { workspaceId: ws().id, instanceId: instance().id, runtimeKind:instance().agentRuntime?.kind||"codex", model, source:window.RunDeskConversations?RunDeskConversations.source(instance().id,ws().id):RunDeskInstances.source(instance().id) },
   });
   await refreshSessions();
   if(state.selection!==creationSelection)throw Error(rdText("会话已创建；页面已切换，消息尚未发送"));
@@ -961,7 +969,7 @@ async function renderSettings() {
       el(
         "p",
         { class: "help" },
-        rdText("检查 Codex 是否安装、登录，以及运行后台是否能找到 codex 可执行文件。"),
+        instance()?.agentRuntime?.kind==="kun"?rdText("请检查 Kun 运行环境与模型设置。"):rdText("检查 Codex 是否安装、登录，以及运行后台是否能找到 codex 可执行文件。"),
       ),
       button(rdText("重试"), renderSettings),
     );

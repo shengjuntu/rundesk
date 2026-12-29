@@ -172,8 +172,13 @@ func (m *Manager) registerApplication(id string, p ApplicationInput, origin stri
 	return next, nil
 }
 func (m *Manager) bindApplicationSource(source SessionSource, i Instance, wid string) error {
-	if source.Kind == "application" && runtimeKind(i.AgentRuntime.Kind) != "codex" {
-		return failure(409, "kun_maintenance_only", "应用任务统一使用 Codex；请重新绑定 Codex 环境")
+	if source.Kind == "application" {
+		if err := m.requireDailyInstance(i.ID); err != nil {
+			return err
+		}
+		if err := m.requireDailyWorkspace(wid); err != nil {
+			return err
+		}
 	}
 	if source.ProjectID != "" {
 		return m.checkApplicationPresetExecution(source, i.ID, wid)

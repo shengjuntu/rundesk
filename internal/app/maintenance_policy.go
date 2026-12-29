@@ -22,18 +22,21 @@ func (m *Manager) requireDailyWorkspace(wid string) error {
 	return nil
 }
 
-// Daily work is always executed by Codex. Kun remains available through
-// host-created maintenance, diagnosis and research sessions, not task input.
+// Reserve the host identity even if its runtime configuration changes.
+// Other instances opt in through their persisted engine configuration.
 func (m *Manager) requireDailyInstance(iid string) error {
 	i, err := m.Instance(iid)
 	if err != nil {
 		return err
 	}
+	if i.ID == setupKunInstanceID {
+		return failure(409, "kun_maintenance_only", "安装维护助手使用独立权限，请新建普通 Kun 实例")
+	}
 	switch runtimeKind(i.AgentRuntime.Kind) {
 	case "codex":
 		return nil
 	case "kun":
-		return failure(409, "kun_maintenance_only", "Kun 仅用于内部维护和轨迹分析；日常会话与应用任务请选择 Codex 环境")
+		return m.validateInstanceRuntime(i, i.AgentRuntime.Normalized())
 	default:
 		return failure(409, "backend_unsupported", "此环境的引擎尚未注册，无法开始会话")
 	}
@@ -44,13 +47,19 @@ func (m *Manager) requireDailySession(sid string) error {
 	if err != nil {
 		return err
 	}
-	if runtimeKind(s.RuntimeKind) == "kun" {
-		return failure(409, "kun_maintenance_only", "此 Kun 记录用于维护或历史查看，不能作为日常任务继续；请新建 Codex 会话")
+	if s.TraceOrigin != nil || s.KunCase != nil || s.KunFork != nil {
+		return failure(409, "kun_maintenance_only", "诊断、案例及分叉记录不能作为普通任务继续")
 	}
-	return m.requireDailyInstance(s.InstanceID)
+	if err := m.requireDailyInstance(s.InstanceID); err != nil {
+		return err
+	}
+	if err := m.requireDailyWorkspace(s.WorkspaceID); err != nil {
+		return err
+	}
+	return m.checkSessionExecution(s)
 }
 
-// Only trace question-and-answer sessions accept interactive Kun messages.
+// Trace questions have a separate, restricted interactive path.
 // Build/installation runs are controlled by their task-bound tools and queue.
 func (m *Manager) allowInteractiveSession(sid string) error {
 	s, err := m.Session(sid)

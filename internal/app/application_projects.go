@@ -112,7 +112,7 @@ func (m *Manager) checkApplicationProjectSource(source SessionSource, iid, wid s
 	if e != nil {
 		return e
 	}
-	if a.InstanceID != iid || i.Execution.normalized().Mode != "docker" || runtimeKind(i.AgentRuntime.Kind) != "codex" || source.PresetID != "" && enforceEnabled && (a.PresetEnabled == nil || !*a.PresetEnabled) {
+	if a.InstanceID != iid || !supportedApplicationEngine(i) || source.PresetID != "" && enforceEnabled && (a.PresetEnabled == nil || !*a.PresetEnabled) {
 		return failure(409, "application_project_environment_changed", "项目 Agent 环境已禁用或改变")
 	}
 	if source.PresetID != "" {
@@ -139,8 +139,8 @@ func (m *Manager) PutApplicationProjectEnvironment(appID, projectID, presetID st
 	if e != nil {
 		return ApplicationProjectEnvironment{}, e
 	}
-	if i.Execution.normalized().Mode != "docker" || runtimeKind(i.AgentRuntime.Kind) != "codex" || presetID != "" && (a.PresetEnabled == nil || !*a.PresetEnabled) {
-		return ApplicationProjectEnvironment{}, failure(409, "application_project_requires_docker", "请先在 RunDesk 启用 Codex Docker 环境")
+	if !supportedApplicationEngine(i) || presetID != "" && (a.PresetEnabled == nil || !*a.PresetEnabled) {
+		return ApplicationProjectEnvironment{}, failure(409, "application_project_requires_docker", "请先启用 Codex Docker 或本机 Kun 环境")
 	}
 	if presetID != "" {
 		if e := m.checkApplicationPresetResources(ApplicationRuntimePreset{AppID: appID, ID: presetID, InstanceID: i.ID, WorkspaceID: a.WorkspaceID}); e != nil {
@@ -155,18 +155,20 @@ func (m *Manager) PutApplicationProjectEnvironment(appID, projectID, presetID st
 	if e != nil {
 		return ApplicationProjectEnvironment{}, e
 	}
-	base, e := m.EnsureApplicationEnvironment(i.ID, a.WorkspaceID)
-	if e != nil {
-		return ApplicationProjectEnvironment{}, e
-	}
-	if e = m.seedApplicationProjectHome(base.CodexHome, filepath.Join(m.environmentRoot(environmentID(i.ID, w.ID)), "codex")); e != nil {
-		return ApplicationProjectEnvironment{}, e
-	}
-	if _, e = m.EnsureApplicationEnvironment(i.ID, w.ID); e != nil {
-		return ApplicationProjectEnvironment{}, e
-	}
-	if e = m.inheritProjectCodexProvider(i.ID, a.WorkspaceID, w.ID); e != nil {
-		return ApplicationProjectEnvironment{}, e
+	if runtimeKind(i.AgentRuntime.Kind) == "codex" {
+		base, e := m.EnsureApplicationEnvironment(i.ID, a.WorkspaceID)
+		if e != nil {
+			return ApplicationProjectEnvironment{}, e
+		}
+		if e = m.seedApplicationProjectHome(base.CodexHome, filepath.Join(m.environmentRoot(environmentID(i.ID, w.ID)), "codex")); e != nil {
+			return ApplicationProjectEnvironment{}, e
+		}
+		if _, e = m.EnsureApplicationEnvironment(i.ID, w.ID); e != nil {
+			return ApplicationProjectEnvironment{}, e
+		}
+		if e = m.inheritProjectCodexProvider(i.ID, a.WorkspaceID, w.ID); e != nil {
+			return ApplicationProjectEnvironment{}, e
+		}
 	}
 	b := ApplicationProjectEnvironment{AppID: appID, ProjectID: projectID, PresetID: presetID, Name: name, InstanceID: i.ID, WorkspaceID: w.ID, Path: w.Path, Created: store.Now()}
 	if e := m.Store.Put("application-project-environment", projectEnvironmentKey(appID, projectID, presetID), b); e != nil {

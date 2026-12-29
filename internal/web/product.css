@@ -112,3 +112,20 @@
 .codex-provider-settings input,.codex-launch-provider select{width:100%;min-width:0;box-sizing:border-box}
 .codex-provider-settings .error,.codex-launch-provider .error{color:var(--danger,#c44545)}
 .codex-launch-provider{margin:18px 0;min-width:0}.codex-launch-provider p{overflow-wrap:anywhere}
+
+.conversation-title-group .session-engine[hidden]{display:none}
+#conversation-engine-choice{min-width:0;width:auto;max-width:min(36vw,330px);cursor:pointer;text-overflow:ellipsis;white-space:nowrap;line-height:1.45;font-weight:550;padding:5px 8px}
+#conversation-engine-choice:focus-visible{outline:2px solid #4467d4;outline-offset:3px}
+#conversation-engine-choice option{color:#1f2c49;background:white}
+.kun-engine-fields{display:grid;min-width:0;border:0;margin:0;padding:0;gap:12px}
+.kun-engine-fields[hidden]{display:none}
+.kun-engine-fields .help{margin:0;line-height:1.5}
+.kun-engine-fields details label{margin-top:9px}
+.kun-engine-fields summary{cursor:pointer;color:#415574;font-size:13px}
+.kun-engine-dialog{width:min(480px,94vw);max-height:90dvh;overflow:auto}
+.kun-engine-dialog form{gap:14px}
+.kun-engine-fields .key-choice{display:flex;align-items:center;gap:8px}
+.kun-engine-fields input[type=checkbox]{width:auto;margin:0}
+.task-engine-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.task-engine-row select{min-width:0;width:100%;text-overflow:ellipsis}
+@media(max-width:600px){#conversation-engine-choice{max-width:39vw;font-size:11px}.task-engine-row{grid-template-columns:1fr}}

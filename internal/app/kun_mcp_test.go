@@ -176,10 +176,7 @@ func TestKunMCPWorkerApprovalScopesAndFrozenConfig(t *testing.T) {
 	_, _, foreign := setupKey(t, m, "foreign", w.ID, "read", "run", "approvals")
 	handler := NewHandler(m, "admin-secret-01234567890123456789", true)
 	created := appRequest(handler, "POST", "/api/v1/sessions", string(p.JSON(map[string]string{"workspaceId": w.ID, "title": "MCP approval"})), runKey, "mcp-session-create-001")
-	if created.Code != http.StatusConflict || !strings.Contains(created.Body.String(), "kun_maintenance_only") {
-		t.Fatal(created.Code, created.Body.String())
-	}
-	session := retainedKunApplication(t, m, w.ID, i.ID, "kun-test")
+	session := requireKunApplication(t, created.Code, created.Body.Bytes(), "kun-test")
 	if _, err = m.Start(session.ID, Input{Text: "lookup"}); err != nil {
 		t.Fatal(err)
 	}

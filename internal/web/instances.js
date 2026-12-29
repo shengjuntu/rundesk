@@ -87,7 +87,7 @@ window.RunDeskInstances = (() => {
 
   async function resolveLegacy(iid, wid, action = "", tab = "") {
     if (!await loadCatalog()) return;
-    if (state.instances.find(row => row.id === iid)?.agentRuntime?.kind === "kun") {
+    if (iid === "setup-kun") {
       return RunDeskOnboarding.open({step:"llm"});
     }
     const {instance:i, workspace:w, binding:b} = select(iid, wid);
@@ -101,7 +101,7 @@ window.RunDeskInstances = (() => {
       else if (action === "environments") await RunDeskEnvironments.open({...b, returnToSettings:true});
       return;
     }
-    if (i.id === "default") {
+    if (i.id === "default" || i.agentRuntime?.kind === "kun") {
       await RunDeskConversations.open(w?.id, {fresh:true, instanceId:i.id});
       if (ws()) await openSettings(tab || "instances");
       return;

@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "RunDesk Control API (RDCA)",
-    "version": "0.87.0",
-    "description": "RunDesk Control API（RDCA），RunDesk 自有的应用与管理契约；不依赖 HarnessRouter；附加 UHP /v1 入口共用任务核心，具体范围与限制见 docs/UHP.md，不声明完整规范兼容。/api/v1 为稳定入口；新增可选字段不改变既有语义。应用凭据绑定应用、实例、项目和 scopes；x-administrator-only 标识管理接口，x-application-scopes 标识应用所需权限。任务接收、执行终态和业务评测分开；事件保留后端原生载荷。独立 Kun 0.17.0 / worker 协议 16；Kun 与 Codex 的内部调试能力不同。0.61.0 起日常会话与应用任务仅接受 Codex，Kun 用于维护、轨迹问答及保留的研究 API；普通 Kun 提交返回 kun_maintenance_only。当前应用接入、错误、幂等及示例见 docs/API-V1.md。"
+    "version": "0.88.0",
+    "description": "RunDesk Control API（RDCA），RunDesk 自有的应用与管理契约；不依赖 HarnessRouter；附加 UHP /v1 入口共用任务核心，具体范围与限制见 docs/UHP.md，不声明完整规范兼容。/api/v1 为稳定入口；新增可选字段不改变既有语义。应用凭据绑定应用、实例、项目和 scopes；x-administrator-only 标识管理接口，x-application-scopes 标识应用所需权限。任务接收、执行终态和业务评测分开；事件保留后端原生载荷。独立 Kun 0.17.0 / worker 协议 16；Kun 与 Codex 的内部调试能力不同。0.88.0 起可按 instanceId 选择 Codex 或 Kun，应用按授权绑定或 presetId 路由。setup-kun 与维护工作区保留专用。当前应用接入、错误、幂等及示例见 docs/API-V1.md。"
   },
   "servers": [
     {
@@ -1247,13 +1247,13 @@
         "x-application-scopes": [
           "read"
         ],
-        "description": "仅应用绑定的实例和工作区。GET 不启动容器，状态为最近观察值。POST 需显式传入匹配的 instanceId/workspaceId，可安全重试；不选择镜像、不部署待更新版本、不关闭已有会话、不调用模型。probe=true 检查认证状态与 MCP 工具发现，返回名称而不返回密钥、URL 或宿主路径；探测成功不代表模型或业务质量通过。镜像构建、选择、认证与配置仍需管理员。 可选 presetId 选择已批准且获授权的精确绑定；省略保持原默认绑定。禁用预设仍可读取历史，不能开始新的执行。"
+        "description": "仅应用绑定的实例和工作区。GET 不启动容器，状态为最近观察值。POST 需显式传入匹配的 instanceId/workspaceId，可安全重试；不选择镜像、不部署待更新版本、不关闭已有会话、不调用模型。本机 Kun 检查 worker 和凭据可用性，probe=true 额外验证 worker 握手。Codex Docker 在 probe=true 时检查认证状态与 MCP 工具发现，返回名称而不返回密钥、URL 或宿主路径；探测成功不代表模型或业务质量通过。镜像构建、选择、认证与配置仍需管理员。 可选 presetId 选择已批准且获授权的精确绑定；省略保持原默认绑定。禁用预设仍可读取历史，不能开始新的执行。"
       }
     },
     "/applications/{appId}/runtime/prepare": {
       "post": {
         "operationId": "post_applications_appId_runtime_prepare",
-        "summary": "启动或复用管理员选定的 Docker 环境",
+        "summary": "准备 Codex Docker 环境或检查本机 Kun",
         "parameters": [
           {
             "name": "appId",
@@ -1324,7 +1324,7 @@
           "read",
           "run"
         ],
-        "description": "仅应用绑定的实例和工作区。GET 不启动容器，状态为最近观察值。POST 需显式传入匹配的 instanceId/workspaceId，可安全重试；不选择镜像、不部署待更新版本、不关闭已有会话、不调用模型。probe=true 检查认证状态与 MCP 工具发现，返回名称而不返回密钥、URL 或宿主路径；探测成功不代表模型或业务质量通过。镜像构建、选择、认证与配置仍需管理员。 可选 presetId 选择已批准且获授权的精确绑定；省略保持原默认绑定。禁用预设仍可读取历史，不能开始新的执行。",
+        "description": "仅应用绑定的实例和工作区。GET 不启动容器，状态为最近观察值。POST 需显式传入匹配的 instanceId/workspaceId，可安全重试；不选择镜像、不部署待更新版本、不关闭已有会话、不调用模型。本机 Kun 检查 worker 和凭据可用性，probe=true 额外验证 worker 握手。Codex Docker 在 probe=true 时检查认证状态与 MCP 工具发现，返回名称而不返回密钥、URL 或宿主路径；探测成功不代表模型或业务质量通过。镜像构建、选择、认证与配置仍需管理员。 可选 presetId 选择已批准且获授权的精确绑定；省略保持原默认绑定。禁用预设仍可读取历史，不能开始新的执行。",
         "requestBody": {
           "required": true,
           "content": {
@@ -1475,7 +1475,7 @@
         "x-application-scopes": [
           "read"
         ],
-        "description": "预设绑定独立 Codex Docker 实例及工作区；创建后归属不可改。禁用保留历史并阻止新执行，已经接收的执行继续。应用凭据仅访问明确授权的精确预设绑定，不因新增预设自动扩权。镜像配置、凭据和工作区创建属于管理员；此接口不构建或运行模型。"
+        "description": "预设绑定专用 Codex Docker 或本机 Kun 实例及工作区；创建后归属不可改。禁用保留历史并阻止新执行，已经接收的执行继续。应用凭据仅访问明确授权的精确预设绑定，不因新增预设自动扩权。镜像配置、凭据和工作区创建属于管理员；此接口不构建或运行模型。"
       }
     },
     "/applications/{appId}/runtime-presets/{presetId}": {
@@ -1531,7 +1531,7 @@
           }
         },
         "x-administrator-only": true,
-        "description": "预设绑定独立 Codex Docker 实例及工作区；创建后归属不可改。禁用保留历史并阻止新执行，已经接收的执行继续。应用凭据仅访问明确授权的精确预设绑定，不因新增预设自动扩权。镜像配置、凭据和工作区创建属于管理员；此接口不构建或运行模型。",
+        "description": "预设绑定专用 Codex Docker 或本机 Kun 实例及工作区；创建后归属不可改。禁用保留历史并阻止新执行，已经接收的执行继续。应用凭据仅访问明确授权的精确预设绑定，不因新增预设自动扩权。镜像配置、凭据和工作区创建属于管理员；此接口不构建或运行模型。",
         "requestBody": {
           "required": true,
           "content": {
@@ -30493,6 +30493,14 @@
               },
               "source": {
                 "$ref": "#/components/schemas/Source"
+              },
+              "runtimeKind": {
+                "type": "string",
+                "enum": [
+                  "codex",
+                  "kun"
+                ],
+                "description": "可选的引擎校验。与目标实例不符时返回 409 runtime_mismatch，不能改变应用授权或迁移已有会话。"
               }
             },
             "required": [
@@ -30691,6 +30699,10 @@
           },
           "revision": {
             "type": "integer"
+          },
+          "agentRuntime": {
+            "$ref": "#/components/schemas/KunConfig",
+            "description": "仅 POST 创建时可指定。省略使用 Codex。已有实例通过 agent-runtime 接口修改。"
           }
         },
         "required": [
@@ -31123,6 +31135,14 @@
           "notBefore": {
             "type": "string",
             "format": "date-time"
+          },
+          "runtimeKind": {
+            "type": "string",
+            "enum": [
+              "codex",
+              "kun"
+            ],
+            "description": "可选的引擎校验。与目标实例不符时返回 409 runtime_mismatch，不能改变应用授权或迁移已有会话。"
           }
         },
         "required": [
@@ -39313,6 +39333,25 @@
           "presetId": {
             "type": "string",
             "maxLength": 128
+          },
+          "runtimeKind": {
+            "type": "string",
+            "enum": [
+              "codex",
+              "kun"
+            ]
+          },
+          "engineVersion": {
+            "type": "string"
+          },
+          "protocolVersion": {
+            "type": "integer"
+          },
+          "presetRevision": {
+            "type": "integer"
+          },
+          "presetEnabled": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -39584,6 +39623,14 @@
           },
           "created": {
             "type": "string"
+          },
+          "runtimeKind": {
+            "type": "string",
+            "enum": [
+              "codex",
+              "kun"
+            ],
+            "description": "旧预设缺省为 codex"
           }
         },
         "required": [

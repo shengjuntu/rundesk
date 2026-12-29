@@ -11,6 +11,7 @@ import (
 )
 
 type TaskSpec struct {
+	RuntimeKind     string        `json:"runtimeKind,omitempty"`
 	SubmittingKeyID string        `json:"-"`
 	Title           string        `json:"title"`
 	WorkspaceID     string        `json:"workspaceId"`
@@ -103,7 +104,7 @@ func (m *Manager) prepareTask(spec TaskSpec, validate bool, maintenance ...bool)
 		}
 		spec.NotBefore = at.UTC().Format(time.RFC3339Nano)
 	}
-	s, e := m.prepareSession(spec.WorkspaceID, spec.Title, spec.Model, spec.InstanceID, spec.Source, nil)
+	s, e := m.prepareSession(spec.WorkspaceID, spec.Title, spec.Model, spec.InstanceID, spec.Source, nil, spec.RuntimeKind)
 	if e != nil {
 		return Task{}, s, e
 	}
@@ -113,6 +114,7 @@ func (m *Manager) prepareTask(spec TaskSpec, validate bool, maintenance ...bool)
 			return Task{}, s, e
 		}
 	}
+	spec.RuntimeKind = s.RuntimeKind
 	spec.InstanceID = s.InstanceID
 	spec.Model = s.Model
 	spec.Source = s.Source

@@ -135,10 +135,7 @@ func TestParticipationKunWorkerConfirmsBindingWithCursor(t *testing.T) {
 		t.Fatal(err)
 	}
 	w := m.Workspaces()[0]
-	if _, err := m.CreateSession(w.ID, "chat", "", i.ID); err == nil {
-		t.Fatal("Kun appeared in daily admission")
-	}
-	s, err := createInternalSessionFixture(m, w.ID, "", "", i.ID)
+	s, err := m.CreateSession(w.ID, "chat", "", i.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

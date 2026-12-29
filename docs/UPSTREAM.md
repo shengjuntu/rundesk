@@ -1,6 +1,6 @@
 # Kun upstream provenance
 
-RunDesk 0.87.0 includes the Kun 0.17.0 sources under `kun/`. The host and worker consume the same `kun/sdk` module. See the [engine provenance ledger](../kun/docs/UPSTREAM.md) and [preserved notices](../kun/THIRD_PARTY_NOTICES.md).
+RunDesk 0.88.0 includes the Kun 0.17.0 sources under `kun/`. The host and worker consume the same `kun/sdk` module. See the [engine provenance ledger](../kun/docs/UPSTREAM.md) and [preserved notices](../kun/THIRD_PARTY_NOTICES.md).
 
 ## PiG source actually incorporated
 

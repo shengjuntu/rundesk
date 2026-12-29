@@ -1,9 +1,12 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
+	"os"
 	"sort"
+	"time"
 )
 
 // An application may resume only its administrator-selected environment. This
@@ -20,7 +23,7 @@ func (m *Manager) applicationRuntimeBinding(id string) (Application, Instance, e
 }
 func applicationRuntimeView(a Application, i Instance, env *Environment) map[string]any {
 	v := map[string]any{"appId": a.AppID, "instanceId": a.InstanceID, "workspaceId": a.WorkspaceID,
-		"executionMode": i.Execution.normalized().Mode, "instanceRevision": i.Revision,
+		"runtimeKind": runtimeKind(i.AgentRuntime.Kind), "executionMode": i.Execution.normalized().Mode, "instanceRevision": i.Revision,
 		"image": i.Execution.Image, "probed": false, "modelTested": false}
 	if a.PresetID != "" {
 		v["presetId"] = a.PresetID
@@ -72,7 +75,14 @@ func (m *Manager) PrepareApplicationRuntime(id string, in ApplicationRuntimeInpu
 	if e == nil && (in.InstanceID == "" || in.WorkspaceID == "" || in.InstanceID != a.InstanceID || in.WorkspaceID != a.WorkspaceID) {
 		e = failure(409, "application_binding_changed", "应用绑定已变化，请重新连接后开始任务")
 	}
-	if e == nil && (i.Execution.normalized().Mode != "docker" || runtimeKind(i.AgentRuntime.Kind) != "codex") {
+	if e == nil && runtimeKind(i.AgentRuntime.Kind) == "kun" {
+		defer m.executionMu.RUnlock()
+		if in.PresetID != "" {
+			defer m.applicationMu.Unlock()
+		}
+		return m.prepareKunApplication(a, i, in.Probe)
+	}
+	if e == nil && !supportedApplicationEngine(i) {
 		e = failure(409, "docker_configuration_required", "请先由管理员为此应用选择 Codex Docker 镜像")
 	}
 	var env Environment
@@ -151,6 +161,43 @@ func (m *Manager) PrepareApplicationRuntime(id string, in ApplicationRuntimeInpu
 		return nil, failure(409, "application_binding_changed", "探测期间应用配置已变化，请重试")
 	}
 	view["probed"], view["accountReady"], view["servers"], view["errors"] = true, accountReady, servers, problems
+	return view, nil
+}
+
+// A Kun worker is per-session. A probe only handshakes in a temporary
+// directory and never starts a model turn or exposes credential names.
+func (m *Manager) prepareKunApplication(a Application, i Instance, probe bool) (map[string]any, error) {
+	if err := m.requireDailyInstance(i.ID); err != nil {
+		return nil, err
+	}
+	if err := m.requireDailyWorkspace(a.WorkspaceID); err != nil {
+		return nil, err
+	}
+	worker := m.kunWorker()
+	if !worker.Installed {
+		return nil, failure(409, "kun_not_found", "请检查 RunDesk 主机上的 Kun worker")
+	}
+	if name := i.AgentRuntime.APIKeyEnv; name != "" && os.Getenv(name) == "" {
+		return nil, failure(409, "kun_credential_missing", "请由管理员检查 Kun 模型凭据")
+	}
+	view := applicationRuntimeView(a, i, nil)
+	if !probe {
+		return view, nil
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	r, err := worker.Check(ctx)
+	if err != nil {
+		return nil, failure(409, "kun_probe_failed", "Kun worker 握手失败，请检查协议和安装")
+	}
+	after, current, err := m.applicationPresetBinding(a.AppID, a.PresetID)
+	if err != nil {
+		return nil, err
+	}
+	if after.InstanceID != a.InstanceID || after.WorkspaceID != a.WorkspaceID || current.Revision != i.Revision || after.PresetRevision != a.PresetRevision {
+		return nil, failure(409, "application_binding_changed", "探测期间应用配置已变化，请重试")
+	}
+	view["probed"], view["engineVersion"], view["protocolVersion"] = true, r.EngineVersion, r.Protocol
 	return view, nil
 }
 

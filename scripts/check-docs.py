@@ -44,9 +44,12 @@ assert maintenance['DebugStatistics']['properties']['timing']['$ref'].endswith('
 assert {'startMethod','endMethod'} <= set(maintenance['DebugRunTiming']['properties'])
 for path in ['/sessions/{sid}/debug/query','/member/{grantId}/sessions/{sid}/debug/query']:
     sorts=[p for p in spec['paths'][path]['get']['parameters'] if p['name']=='sort']
-    assert len(sorts)==1 and sorts[0]['schema']['enum']==['recorded','duration_desc','duration_asc'], path
+    assert len(sorts)==1 and sorts[0]['schema']['enum']==['recorded','duration_desc','duration_asc','latest'], path
 assert 'docker' in maintenance['SetupDiscoveryService']['properties']['source']['enum']
 assert 'containers' in maintenance['SetupDiscovery']['properties']
+for schema in [maintenance['TaskSpec'],maintenance['CreateSession']['oneOf'][0],maintenance['ApplicationRuntime'],maintenance['ApplicationRuntimePreset']]:
+    assert schema['properties']['runtimeKind']['enum']==['codex','kun']
+assert maintenance['InstanceInput']['properties']['agentRuntime']['$ref'].endswith('/KunConfig')
 assert 'recipeName' in maintenance['BuildCenterImage']['properties']['sources']['items']['properties']
 assert 'providerMode' in spec['paths']['/build-center/images/{key}/launch']['post']['requestBody']['content']['application/json']['schema']['properties']
 assistant_list = spec['paths']['/build-center/assistant-runs']['get']

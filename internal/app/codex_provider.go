@@ -134,7 +134,7 @@ func (m *Manager) CodexProvider(iid, wid string) (CodexProviderView, error) {
 	if err != nil {
 		return CodexProviderView{}, err
 	}
-	if err = m.requireDailyInstance(i.ID); err != nil {
+	if err = requireCodexExecutionAdapter(i); err != nil {
 		return CodexProviderView{}, err
 	}
 	if _, err = m.Workspace(wid); err != nil {
@@ -200,7 +200,7 @@ func (m *Manager) applyCodexProvider(iid, wid string, p CodexProviderConfig, def
 	if err != nil {
 		return CodexProviderView{}, err
 	}
-	if err = m.requireDailyInstance(i.ID); err != nil {
+	if err = requireCodexExecutionAdapter(i); err != nil {
 		return CodexProviderView{}, err
 	}
 	w, err := m.Workspace(wid)

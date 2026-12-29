@@ -1,13 +1,13 @@
 {
-  "version": "0.87.0",
+  "version": "0.88.0",
   "date": "2026-12-29",
   "status": "passed",
-  "scope": "Build RunDesk and Kun from the same checkout. Check separate processes, a shared SDK, host admission, event history and packaging on Linux.",
+  "scope": "Select Codex or Kun for new conversations and application tasks. Exercise worker routing, tenancy, queue, event history, packaged UI and upgrade compatibility.",
   "productionReadiness": "not assessed",
   "baseline": {
-    "version": "0.86.0",
-    "commit": "7c9a404ad38c569639936f853c60884b99f0240d",
-    "sourceSha256": "882b800984dbc16538ccd1e26c43c74e8c4fd67f8fb2d5edbab3433c15945142"
+    "version": "0.87.0",
+    "commit": "8b994b2ba077c0bea80af33074cb17d478f793ea",
+    "sourceSha256": "47fc24554d3055b348eab1b6b777818b0a1eec159b50cabb3668c819fe4e23cb"
   },
   "kun": {
     "version": "0.17.0",
@@ -30,11 +30,25 @@
   },
   "checks": [
     {
+      "id": "Conversation and application selection",
+      "status": "passed",
+      "scripts": [
+        "internal/web/tests/conversation-rounds.cjs",
+        "internal/web/tests/instance-tasks.cjs",
+        "internal/web/tests/instances.cjs",
+        "internal/web/tests/runtime-presets.cjs",
+        "internal/web/tests/setup-onboarding.cjs",
+        "internal/web/tests/workspace-conversations.cjs",
+        "internal/web/tests/workspace-conversations-browser.cjs"
+      ],
+      "scope": "Ran configuration, workspace, task, preset and round view tests in JSDOM. Ran workspace-conversations-browser in Chromium on the packaged Linux host. The separate daily-engines-host test uses a loopback model."
+    },
+    {
       "id": "Go tests and subtests",
       "status": "passed",
       "perModule": {
         "host": {
-          "passed": 1317,
+          "passed": 1319,
           "skipped": [
             "TestLivePublicSearch",
             "TestLiveImmutableDownloads",
@@ -58,18 +72,20 @@
     {
       "id": "Go dependencies, vet and race detection",
       "status": "passed",
-      "scope": "All three modules passed go mod verify and go vet. Ran go test -race for Kun, the SDK and the host selection package internal/kunworker. Verified host imports only the Kun SDK. No RunDesk imports in the worker."
+      "scope": "All three modules passed go mod verify and go vet. Ran go test -race for Kun, the SDK and the host selection package internal/kunworker. Also ran the daily engine, maintenance isolation, application routing and native binding tests with the race detector. Verified host imports only the Kun SDK. No RunDesk imports in the worker."
     },
     {
       "id": "isolated worker",
       "status": "passed",
-      "scope": "Used make test-kun and a standalone host with an external 0.17.0 worker. Tested the bundled worker with scripted loopback HTTP models for diagnostic citations and review, frozen source events, managed installation, build assistance and MCP approval."
+      "scope": "Tested the bundled worker with scripted loopback HTTP models for a two-turn conversation, app task, project task, approval, debug, checkpoint and credential scope tests. Checked local coding tools, rejected and approved Bash, cancellation, timeout, restart and history. No remote model."
     },
     {
       "id": "Node and Chromium",
       "status": "passed",
       "scripts": [
+        "scripts/daily-engines-host-test.cjs",
         "scripts/kun-bundled-host-test.cjs",
+        "scripts/kun-coding-http-test.cjs",
         "scripts/kun-compare-test.cjs",
         "scripts/kun-evaluation-test.cjs",
         "scripts/kun-harness-test.cjs",
@@ -100,7 +116,7 @@
         "scripts/trace-topology-ui-test.cjs",
         "scripts/unified-debug-ui-test.cjs"
       ],
-      "scope": "Checked the real packaged worker and UI at desktop and mobile widths, setup-only handshake, invalid override, no model request, and diagnostic links. Reopened disposable sessions from 0.83.0, 0.84.0, 0.85.0 and 0.86.0 with the 0.87.0 package. Verified history, cutoff and artifacts."
+      "scope": "Checked the real packaged worker and UI at desktop and mobile widths, ordinary Kun configuration and selection, latest reply, two turns, application registration, Codex default to Kun preset, task submission, isolated setup and diagnostic links. Reopened disposable sessions from 0.83.0, 0.84.0, 0.85.0, 0.86.0 and 0.87.0 with the 0.88.0 package. Verified history, cutoff and artifacts."
     },
     {
       "id": "Python source and packaging checks",
@@ -109,6 +125,7 @@
         "python3 -B scripts/test_source_hygiene.py",
         "python3 -B scripts/test_package_release.py",
         "python3 -B scripts/update-i18n.py --check",
+        "python3 -B scripts/generate-openapi.py (matched shipped contract)",
         "python3 -B scripts/validate-kun.py --checks build,engine,sdk-test,sdk-vet,syntax,http"
       ]
     },
@@ -136,8 +153,8 @@
     }
   ],
   "sha256": {
-    "rundesk-v0.87.0-linux-amd64.zip": "7c35aef6bb825b8b0028af0006e9996a625eea6e382ddec779d7c65a6c562cbe",
-    "rundesk-v0.87.0-windows-amd64.zip": "d2ba7e28891eaab1524cc5199dd3db9b47f96f66ab987591257a2a2d9bd7c2ab"
+    "rundesk-v0.88.0-linux-amd64.zip": "9bf1296e91c3ae85ea55799ecb7600e2383747063d3e602cb0eafbd7c82180e1",
+    "rundesk-v0.88.0-windows-amd64.zip": "aba8f80ff525fb957864e93bf3c34e5f83056e70d2066bfc7f54bd3d90566945"
   },
   "notRun": [
     "Real Codex or remote model providers",

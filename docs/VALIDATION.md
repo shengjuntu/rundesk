@@ -1,6 +1,10 @@
 # 验证范围与复验
 
-RunDesk **0.87.0** 的本版验证项目与实际结果见[发布验证记录](validation/current/release-087.json)。
+RunDesk **0.88.0** 的本版验证项目与实际结果见[发布验证记录](validation/current/release-088.json)。
+
+## 0.88.0 执行引擎选择
+
+运行 `make build` 后用 `node scripts/daily-engines-host-test.cjs bin/rundesk` 检查真实宿主和随包 worker。需要 Playwright 与 Chromium，可指定 `CHROMIUM_PATH`。测试使用临时数据和本地 HTTP 模型替身，覆盖新建与编辑 Kun、两轮对话、手机布局、默认绑定、应用预设切换与排队执行。对真实模型质量、容器构建和 Windows 实机行为不作推断。
 
 ## 0.87.0 同仓构建与独立进程
 
@@ -20,7 +24,7 @@ RunDesk **0.87.0** 的本版验证项目与实际结果见[发布验证记录](v
 - `go test ./internal/app -run TestCheckpointIsolationAndTail` 验证交错会话编号、成员权限、固定上界、零快照、倒序翻页和最后一页。
 - `node scripts/trace-live-ui-test.cjs` 在 Chromium 中检查模拟事件、暂停、单次刷新、失败重试、过期响应、隐藏与恢复、断开通知、跨轮次及窄屏。可附加离线 HTML 路径。
 - `node scripts/trace-agents-host-test.cjs /path/to/rundesk` 使用独立数据目录和回环服务测试真实事件流、SQLite 与内嵌页面。四轮模拟任务共 28 条命令，检查尾页和回切轮次。
-- `node scripts/trace-artifacts-upgrade-test.cjs /path/to/old/rundesk /path/to/new/rundesk` 支持 0.83.0、0.84.0、0.85.0 和 0.86.0 启动的临时数据目录，使用 0.87.0 复验历史事件 ID 与文件内容。
+- `node scripts/trace-artifacts-upgrade-test.cjs /path/to/old/rundesk /path/to/new/rundesk` 支持 0.83.0、0.84.0、0.85.0、0.86.0 和 0.87.0 启动的临时数据目录，使用 0.87.0 复验历史事件 ID 与文件内容。
 
 ## 0.84.0 制品追踪
 

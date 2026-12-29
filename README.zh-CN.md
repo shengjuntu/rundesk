@@ -4,7 +4,7 @@
 
 **面向 Agent Harness 的调试工作台、应用连接器与研究实验场。**
 
-RunDesk 让 Agent 的执行过程可观测，也让应用更容易使用 Agent。日常会话和应用任务统一由 Codex 执行；独立开发的 Kun 引擎负责内部维护与轨迹问答。Web 工作台和 API 管理任务、进度、审批、执行轨迹与制品。
+RunDesk 让 Agent 的执行过程可观测，也让应用更容易使用 Agent。日常会话和应用任务均可选 Codex 或 Kun。另有专用 Kun 实例负责内部维护与轨迹问答。Web 工作台和 API 管理任务、进度、审批、执行轨迹与制品。
 
 **Agent Harness** 指围绕模型运行的执行系统，负责上下文、执行循环、工具调用和运行状态。RunDesk 将应用与开发者连接到这个运行系统。Skills、插件、MCP 服务和执行环境可以按需组合，不要求套入固定工作流。
 
@@ -52,13 +52,13 @@ RunDesk 通过 Kun 集成提供模块状态检查和执行循环策略选择。�
 
 ## 会话与制作环境
 
-打开工作区就能用默认 Codex 开始会话。应用通过获准的制作预设提交任务，构建中心负责准备配方、镜像与制作环境。模型、Skills、MCP 和插件设置作用于对话框标注的环境和工作区。
+打开工作区，点击「新会话」，在标题旁选择 Codex 或 Kun。首次使用可点「＋ 新建 Kun 实例」，填写模型地址和名称。应用通过获准的制作预设提交任务，构建中心负责准备配方、镜像与制作环境。模型、Skills、MCP 和插件设置作用于对话框标注的环境和工作区。
 
 后台继续使用稳定的实例 ID 来核对授权、配置和执行记录。日常用户从工作区直接进入会话。见[存储契约](docs/STORAGE.md)与[界面说明](docs/WEBUI.md)。
 
 ## 当前源码版本
 
-**RunDesk 0.87.0 · 随包 Kun 0.17.0 · worker 协议 16**
+**RunDesk 0.88.0 · 随包 Kun 0.17.0 · worker 协议 16**
 
 [Kun 引擎源码](kun/README.md)已纳入当前仓库。宿主管理队列、权限和事件历史。每个加载的 Kun 会话使用独立进程和执行日志。两个程序共用[一份 SDK](kun/sdk)。详见[运行架构](docs/ARCHITECTURE.md#kun-runtime)。
 
@@ -86,7 +86,7 @@ RunDesk 通过 Kun 集成提供模块状态检查和执行循环策略选择。�
 
 新安装采用**寻找和配置 LLM → 配置和安装 Codex → 准备 Docker 环境**三步向导。Docker 可跳过，以后从“环境设置”重开。下载现成镜像、本机构建、检查本机镜像分别选择；每个准备任务集中展示失败、Kun 修复、候选构建与验证，修复任务结束不等于镜像已验证。
 
-日常会话和应用任务使用 Codex；Kun 负责安装与配方修复、只读轨迹问答。Skill 提取及 MCP 自动优化仍待实现。工作区组织会话，普通新会话使用默认 Codex；应用可绑定多个批准的环境，并按项目建立独立工作区。详见[WebUI](docs/WEBUI.md)、[内部维护](docs/MAINTENANCE.md)及[运行预设](docs/APPLICATION-RUNTIME-PRESETS.md)。
+专用 Kun 维护助手负责安装与配方修复、只读轨迹问答。Skill 提取及 MCP 自动优化仍待实现。工作区组织会话，普通新会话默认沿用原实例，可在发送前选择引擎。应用可绑定多个批准的环境，并按项目建立独立工作区。详见[WebUI](docs/WEBUI.md)、[内部维护](docs/MAINTENANCE.md)及[运行预设](docs/APPLICATION-RUNTIME-PRESETS.md)。
 
 构建中心连接**配方 → 镜像 → 制作环境**。Dockerfile 与源列表是可编辑文件，源分国际／中国镜像两组，覆盖 pip、conda、npm、Docker、APT、YUM/DNF、Hugging Face 和 GitHub；实际生效取决于配方声明的参数。构建冻结输入，可复用精确匹配的受管 Codex 运行时。Codex 模型配置与 Kun 模型发现分别保存，作用于明确的 Agent／工作区环境。详见[构建中心](docs/BUILD-CENTER.md#build-workbench)、[下载源](docs/BUILD-SOURCES.md)及[模型服务](docs/CODEX-PROVIDERS.md)。
 
@@ -140,7 +140,7 @@ make build
 
 `--check-kun` 验证随包程序或指定的 `--kun`，不会打开 RunDesk 数据库。初始化页的“检查当前 worker”还会考虑已保存的路径。协议握手通过后，仍需单独配置模型并通过推理和工具调用测试。
 
-Kun 连接支持工具调用的 Chat Completions 服务；Codex 使用原生模型与认证配置。日常执行使用 Codex 环境，Kun 配置用于维护与保留的研究 API。已有记录保留原身份，普通 Kun 会话不再接收新的日常任务。Windows、Docker 和可选 Codex 安装见[启动与部署](docs/SETUP.md)。
+Kun 连接支持工具调用的 Chat Completions 服务；Codex 使用原生模型与认证配置。在「应用设置」添加独立 Kun 预设后，到「任务 → 新建任务」选择应用和预设。应用 API 需使用获准访问此预设的凭据。参阅[双引擎使用指南](docs/AGENT-ENGINES.md)。Windows、Docker 和可选 Codex 安装见[启动与部署](docs/SETUP.md)。
 
 ## 按角色阅读
 
