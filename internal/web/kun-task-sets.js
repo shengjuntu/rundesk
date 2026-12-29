@@ -6,7 +6,7 @@ window.RunDeskKunTaskSets=(()=>{
  function validate(value){
   const title=s=>typeof s==='string'&&s.trim()&&[...s].length<=120;
   if(!title(value.title))return '任务集标题需要 1–120 个字符。';
-  if(!value.cases.length||value.cases.length>20)return '任务集需要 1–20 个案例。';
+  if(!value.cases.length||value.cases.length>30)return '任务集需要 1–30 个案例。';
   let total=bytes(value.title);const keys=new Set();
   for(const c of value.cases){
    if(c.key!==c.key.trim()||!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(c.key)||keys.has(c.key))return '案例标识需唯一，使用 1–64 位字母/数字/点/下划线/连字符，并以字母或数字开头。';keys.add(c.key);
@@ -46,7 +46,7 @@ window.RunDeskKunTaskSets=(()=>{
   const save=button('保存固定任务集',saveSet),add=button('增加案例',()=>addCase()),fresh=button('新建空白任务集',()=>draft()),load=button('读取任务集列表',()=>loadList(0));
   function alive(g){return isActive()&&g===generation;}
   function update(){
-   save.disabled=add.disabled=fresh.disabled=title.disabled=busy;add.disabled=busy||cases.length>=20;
+   save.disabled=add.disabled=fresh.disabled=title.disabled=busy;add.disabled=busy||cases.length>=30;
    for(const c of cases){for(const f of [c.key,c.title,c.input,c.add])f.disabled=busy;c.add.disabled=busy||c.rules.length>=12;c.addArtifact.disabled=busy||c.artifacts.length>=8;for(const r of c.artifacts){r.path.disabled=r.kind.disabled=r.remove.disabled=busy;r.value.disabled=busy||r.kind.value==='file_exists';}c.fixture.disabled=busy;c.addFile.disabled=busy||!c.fixture.checked||c.files.length>=16;c.fixtureNode.hidden=!c.fixture.checked;for(const f of c.files)f.path.disabled=f.content.disabled=f.remove.disabled=busy||!c.fixture.checked;c.remove.disabled=busy||cases.length===1;for(const r of c.rules){r.kind.disabled=r.value.disabled=busy;r.remove.disabled=busy||c.rules.length===1;}}
   }
   function changed(){generation++;selected=null;fixed.replaceChildren();notice.textContent='草稿已变化；保存会生成新的固定任务集。';}
@@ -73,7 +73,7 @@ window.RunDeskKunTaskSets=(()=>{
    f.node=el('div',{},el('label',{},'相对路径',f.path),el('label',{},'固定内容',f.content),f.remove);c.files.push(f);c.fixtureNode.append(f.node);f.path.addEventListener('input',changed);f.content.addEventListener('input',changed);changed();update();
   }
   function addCase(value){
-   if(busy||cases.length>=20)return;
+   if(busy||cases.length>=30)return;
    if(!value){while(cases.some(c=>c.key.value==='case-'+nextCase))nextCase++;value={key:'case-'+nextCase,title:'案例 '+nextCase++,input:'',rules:[{kind:'reply_contains',value:''}]};}
    const c={key:el('input',{'aria-label':'案例标识',value:value.key}),title:el('input',{'aria-label':'案例标题',value:value.title}),input:el('textarea',{'aria-label':'固定输入',rows:4}),rules:[],ruleNode:el('div',{}),artifacts:[],artifactNode:el('div',{}),fixture:el('input',{type:'checkbox','aria-label':'使用独立评测目录'}),files:[],fixtureNode:el('div',{})};c.input.value=value.input;c.fixture.checked=!!value.workspaceFixture;
    c.remove=button('移除案例',()=>{if(busy||cases.length===1)return;cases.splice(cases.indexOf(c),1);casesNode.replaceChildren(...cases.map(x=>x.node));changed();update();});
@@ -117,6 +117,7 @@ window.RunDeskKunTaskSets=(()=>{
    }catch(e){if(isActive()&&ticket===listTicket)notice.textContent=e.message;}
    finally{listBusy=false;if(isActive()&&ticket===listTicket)load.disabled=false;}
   }
+  const suite=button('载入30项基准',async()=>{try{const r=await fetch('/engine-suite.json',{cache:'no-store'});if(!r.ok)throw Error('读取基准失败');const v=await r.json();if(!Array.isArray(v.cases)||v.cases.length!==30)throw Error('基准任务数量不正确');draft(v);notice.textContent='已载入30项固定基准；保存后可执行。';}catch(e){notice.textContent=e.message;}});
   const examples=button('载入双引擎示例',()=>{
    draft({title:'Kun 与 Codex · 基础任务',cases:[
     {key:'text',title:'严格输出',input:'仅输出大写英文 READY，不加标点。',rules:[{kind:'reply_equals',value:'READY'}]},
@@ -124,7 +125,7 @@ window.RunDeskKunTaskSets=(()=>{
     {key:'write',title:'生成并核验文件',input:'读取 data/values.txt 中的两个整数，在工作区根目录生成 total.txt，只写入两个整数之和，不加换行。核验后仅回复 DONE。',workspaceFixture:{files:[{path:'data/values.txt',content:'13 29'}]},rules:[{kind:'reply_equals',value:'DONE'}],artifactRules:[{path:'total.txt',kind:'file_equals',value:'42'}]}
    ]});
   });
-  node.append(el('p',{class:'help'},'把多个案例的固定输入、回复和产物验收规则保存为不可变任务集。在已保存任务集中创建固定案例执行预览；独立验证批次和评分在 K4 Skill 工作台管理。'),el('div',{class:'actions'},load,fresh,examples),list,notice,fixed,el('details',{open:true},el('summary',{},'任务集草稿'),el('label',{},'任务集标题',title),casesNode,el('div',{class:'actions'},add,save)));
+  node.append(el('p',{class:'help'},'把多个案例的固定输入、回复和产物验收规则保存为不可变任务集。在已保存任务集中创建固定案例执行预览；独立验证批次和评分在 K4 Skill 工作台管理。'),el('div',{class:'actions'},load,fresh,suite,examples),list,notice,fixed,el('details',{open:true},el('summary',{},'任务集草稿'),el('label',{},'任务集标题',title),casesNode,el('div',{class:'actions'},add,save)));
   draft();return {node};
  }
  function open(){let closed=false;const d=el('dialog',{id:'kun-task-sets-workbench',class:'debug-inspector experiment-workbench'});d.append(el('div',{class:'dialog-head'},el('h2',{},'评测任务集'),button('关闭',()=>d.close(),'quiet')),create({isActive:()=>!closed}).node);d.onclose=()=>{closed=true;d.remove();};document.body.append(d);d.showModal();return d;}

@@ -18,7 +18,7 @@ import (
 	"github.com/shengjuntu/rundesk/internal/store"
 )
 
-const Version = "0.90.0"
+const Version = "0.91.0"
 
 type apiError struct {
 	Status        int

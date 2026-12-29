@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.91.0
+
+- 发布 30 项固定引擎评测基准，支持从界面载入并保存不可变任务集。
+- 任务集上限从 20 提升到 30，OpenAPI、校验和浏览器编辑器保持一致。
+- Kun 对 Qwen3 本地 Chat Completions 显式关闭思维模式，减少空完成失败。
+- 评测文档区分规划执行、直接执行和真实模型环境。
+
 ## 0.90.0 — 2026-12-29
 
 - Added optional adaptive planning to Kun 0.19.0. Read failures and steering can trigger bounded plan revisions in ordinary runs. Exposed plan revisions, evidence and acceptance checks in the debugger.

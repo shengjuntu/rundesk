@@ -481,15 +481,15 @@ schemas['KunWorkspaceFixtureState']=obj({'mode':{'const':'isolated-fixture-v1'},
 schemas['KunTaskCase']=obj(task_case,list(task_case))
 schemas['KunTaskCase']['properties']['workspaceFixture']=ref('KunWorkspaceFixture')
 schemas['KunTaskCase']['properties']['artifactRules']={'type':'array','items':ref('KunArtifactRule'),'maxItems':8,'description':'Optional predeclared file checks, captured once at successful completion. Missing evidence is unknown. Each regular file is limited to 1 MiB.'}
-task_input={'title':st(minLength=1,maxLength=120),'cases':{'type':'array','items':ref('KunTaskCase'),'minItems':1,'maxItems':20}}
+task_input={'title':st(minLength=1,maxLength=120),'cases':{'type':'array','items':ref('KunTaskCase'),'minItems':1,'maxItems':30}}
 schemas['KunTaskSetInput']=obj(task_input,list(task_input))
-task_props={'schema':{'const':1},'evaluator':{'const':'reply-rules-v1'},**{k:st() for k in ['id','hash','title','createdAt']},'caseCount':{'type':'integer','minimum':1,'maximum':20},'cases':task_input['cases']}
+task_props={'schema':{'const':1},'evaluator':{'const':'reply-rules-v1'},**{k:st() for k in ['id','hash','title','createdAt']},'caseCount':{'type':'integer','minimum':1,'maximum':30},'cases':task_input['cases']}
 schemas['KunTaskSet']=obj(task_props,list(task_props))
 task_summary={k:task_props[k] for k in ['id','hash','title','createdAt','caseCount']}
 schemas['KunTaskSetSummary']=obj(task_summary,list(task_summary))
 for path,method,response in [('/kun-task-sets','post',ref('KunTaskSet')),('/kun-task-sets','get',obj({'items':arr(ref('KunTaskSetSummary')),'nextOffset':integer,'hasMore':bool_},['items','nextOffset','hasMore'])),('/kun-task-sets/{tid}','get',ref('KunTaskSet'))]:
  op=paths[path][method];op['x-administrator-only']=True;op['summary']='Kun 固定输入任务集'
- op['description']='管理员专用。保存不可变的 1–20 个有序案例，每个案例包含唯一 ASCII 标识、标题、完整固定输入与 1–12 条文本规则；固定要求运行成功结束。标识大小写敏感，禁止重复；输入最多 8192 Unicode 字符/32 KiB UTF-8，每案例规则文本最多 16 KiB，总文本最多 256 KiB。保留原有空白，不执行输入、正则、脚本、模型或工具。创建只接受 title/cases，身份、指纹、时间均由服务端生成；无原位修改或删除；执行与评分通过单独的案例运行接口。查看完整对象校验指纹；列表只投影有界元数据，不返回输入或规则正文。定义本身不是 K4 成绩；K4 另行固定验证批次和评分报告。'
+ op['description']='管理员专用。保存不可变的 1–30 个有序案例，每个案例包含唯一 ASCII 标识、标题、完整固定输入与 1–12 条文本规则；固定要求运行成功结束。标识大小写敏感，禁止重复；输入最多 8192 Unicode 字符/32 KiB UTF-8，每案例规则文本最多 16 KiB，总文本最多 256 KiB。保留原有空白，不执行输入、正则、脚本、模型或工具。创建只接受 title/cases，身份、指纹、时间均由服务端生成；无原位修改或删除；执行与评分通过单独的案例运行接口。查看完整对象校验指纹；列表只投影有界元数据，不返回输入或规则正文。定义本身不是 K4 成绩；K4 另行固定验证批次和评分报告。'
  op['parameters']=[v for v in op['parameters'] if v['in']!='query']
  if method=='get' and '{' not in path:
   op['parameters'] += [{'name':'offset','in':'query','schema':{'type':'integer','minimum':0,'maximum':20971520}},{'name':'limit','in':'query','schema':{'type':'integer','minimum':1,'maximum':50,'default':20}}]

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	p "github.com/your-org/kun/sdk/protocol"
 	"github.com/shengjuntu/rundesk/internal/store"
+	p "github.com/your-org/kun/sdk/protocol"
 )
 
 // A task set freezes authored inputs and rules, not runs or benchmark results.
@@ -46,8 +46,8 @@ func validateKunTaskSet(in KunTaskSetInput) error {
 	if err := experimentTitle(in.Title); err != nil {
 		return err
 	}
-	if len(in.Cases) < 1 || len(in.Cases) > 20 {
-		return failure(400, "task_set_cases_invalid", "任务集需要 1–20 个案例")
+	if len(in.Cases) < 1 || len(in.Cases) > 30 {
+		return failure(400, "task_set_cases_invalid", "任务集需要 1–30 个案例")
 	}
 	seen := map[string]bool{}
 	total := len(in.Title)

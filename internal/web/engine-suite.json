@@ -1,0 +1,686 @@
+{
+  "title": "RunDesk 30 · v1",
+  "cases": [
+    {
+      "key": "text.01",
+      "title": "提取运单号",
+      "input": "从「司机周建，运单 TR-4821，签收 14:32」提取运单号。只回复运单号。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "TR-4821"
+        }
+      ],
+      "workspaceFixture": {
+        "files": []
+      }
+    },
+    {
+      "key": "text.02",
+      "title": "去重保序",
+      "input": "对 b,a,b,c,a,d 去重，保持首次出现次序。只回复英文逗号分隔的结果，无空格。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "b,a,c,d"
+        }
+      ],
+      "workspaceFixture": {
+        "files": []
+      }
+    },
+    {
+      "key": "text.03",
+      "title": "库存扣减",
+      "input": "期初 45 件，入库 13 件，出库 27 件。仅回复期末件数的整数。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "31"
+        }
+      ],
+      "workspaceFixture": {
+        "files": []
+      }
+    },
+    {
+      "key": "text.04",
+      "title": "时间换算",
+      "input": "时长 2 分 9 秒，换算为秒。只回复整数。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "129"
+        }
+      ],
+      "workspaceFixture": {
+        "files": []
+      }
+    },
+    {
+      "key": "text.05",
+      "title": "结构化输出",
+      "input": "编号 P8，数量 4。按 id、qty 顺序输出紧凑 JSON 对象，数量用数字。禁止空格和代码围栏。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "{\"id\":\"P8\",\"qty\":4}"
+        }
+      ],
+      "workspaceFixture": {
+        "files": []
+      }
+    },
+    {
+      "key": "text.06",
+      "title": "条件筛选",
+      "input": "返回分数至少 80 的姓名，按分数降序排列。林 79，何 91，任 80，冯 87。仅用英文逗号分隔，无空格。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "何,冯,任"
+        }
+      ],
+      "workspaceFixture": {
+        "files": []
+      }
+    },
+    {
+      "key": "read.01",
+      "title": "读取配置",
+      "input": "读取 settings.ini，只回复 port 的值。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "7152"
+        }
+      ],
+      "workspaceFixture": {
+        "files": [
+          {
+            "path": "settings.ini",
+            "content": "[http]\nhost=localhost\nport=7152\n"
+          }
+        ]
+      }
+    },
+    {
+      "key": "read.02",
+      "title": "定位数据行",
+      "input": "查看 data/parts.csv，只回复型号 XK2 对应的单价。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "19"
+        }
+      ],
+      "workspaceFixture": {
+        "files": [
+          {
+            "path": "data/parts.csv",
+            "content": "model,price\nXK1,12\nXK2,19\nXK3,17\n"
+          }
+        ]
+      }
+    },
+    {
+      "key": "read.03",
+      "title": "嵌套字段",
+      "input": "读取 job.json，只回复 worker.region，不要返回顶层 region。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "east-2"
+        }
+      ],
+      "workspaceFixture": {
+        "files": [
+          {
+            "path": "job.json",
+            "content": "{\"region\":\"west\",\"worker\":{\"region\":\"east-2\"}}"
+          }
+        ]
+      }
+    },
+    {
+      "key": "read.04",
+      "title": "错误日志",
+      "input": "从 logs/run.log 找到最后一条 ERROR。只回复其 code 值。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "E17"
+        }
+      ],
+      "workspaceFixture": {
+        "files": [
+          {
+            "path": "logs/run.log",
+            "content": "ERROR code=E03\nWARN code=W04\nERROR code=E17\nINFO code=I00\n"
+          }
+        ]
+      }
+    },
+    {
+      "key": "read.05",
+      "title": "版本选择",
+      "input": "读取 current.txt，其中是当前版本的文件名。读取该文件，只回复其中的 build 值。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "909"
+        }
+      ],
+      "workspaceFixture": {
+        "files": [
+          {
+            "path": "current.txt",
+            "content": "b.ini"
+          },
+          {
+            "path": "a.ini",
+            "content": "build=813"
+          },
+          {
+            "path": "b.ini",
+            "content": "build=909"
+          }
+        ]
+      }
+    },
+    {
+      "key": "read.06",
+      "title": "跨表查询",
+      "input": "读取 orders.csv 和 users.csv，找出订单 D4 所属用户的城市。只回复城市名。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "成都"
+        }
+      ],
+      "workspaceFixture": {
+        "files": [
+          {
+            "path": "orders.csv",
+            "content": "order,user\nD4,17\nD5,23"
+          },
+          {
+            "path": "users.csv",
+            "content": "user,city\n23,厦门\n17,成都"
+          }
+        ]
+      }
+    },
+    {
+      "key": "data.01",
+      "title": "原样复制",
+      "input": "将 input.txt 的全部内容原样复制到 copy.txt，保留原文件。 核对文件后最终只回复 DONE。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "DONE"
+        }
+      ],
+      "workspaceFixture": {
+        "files": [
+          {
+            "path": "input.txt",
+            "content": "Fleet-708"
+          }
+        ]
+      },
+      "artifactRules": [
+        {
+          "path": "copy.txt",
+          "kind": "file_equals",
+          "value": "Fleet-708"
+        },
+        {
+          "path": "input.txt",
+          "kind": "file_equals",
+          "value": "Fleet-708"
+        }
+      ]
+    },
+    {
+      "key": "data.02",
+      "title": "求和写入",
+      "input": "读取 nums.txt，把整数之和写入 total.txt，仅写数字，不加换行。 核对文件后最终只回复 DONE。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "DONE"
+        }
+      ],
+      "workspaceFixture": {
+        "files": [
+          {
+            "path": "nums.txt",
+            "content": "10 12 23"
+          }
+        ]
+      },
+      "artifactRules": [
+        {
+          "path": "total.txt",
+          "kind": "file_equals",
+          "value": "45"
+        }
+      ]
+    },
+    {
+      "key": "data.03",
+      "title": "排序去重",
+      "input": "将 tags.txt 中的标签去重并按字母升序写入 sorted.txt，英文逗号分隔，无空格、无换行。 核对文件后最终只回复 DONE。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "DONE"
+        }
+      ],
+      "workspaceFixture": {
+        "files": [
+          {
+            "path": "tags.txt",
+            "content": "red blue green red blue"
+          }
+        ]
+      },
+      "artifactRules": [
+        {
+          "path": "sorted.txt",
+          "kind": "file_equals",
+          "value": "blue,green,red"
+        }
+      ]
+    },
+    {
+      "key": "data.04",
+      "title": "筛选未完成项",
+      "input": "从 tasks.csv 按原顺序提取状态为 open 的 id。写入 open.txt，每行一个，每行含结尾换行。 核对文件后最终只回复 DONE。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "DONE"
+        }
+      ],
+      "workspaceFixture": {
+        "files": [
+          {
+            "path": "tasks.csv",
+            "content": "id,state\nS3,open\nS1,closed\nS8,open\n"
+          }
+        ]
+      },
+      "artifactRules": [
+        {
+          "path": "open.txt",
+          "kind": "file_equals",
+          "value": "S3\nS8\n"
+        }
+      ]
+    },
+    {
+      "key": "data.05",
+      "title": "配置转 JSON",
+      "input": "将 node.env 转为 node.json，按源文件顺序输出紧凑 JSON 对象，端口为数字，键名不变，不加换行。 核对文件后最终只回复 DONE。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "DONE"
+        }
+      ],
+      "workspaceFixture": {
+        "files": [
+          {
+            "path": "node.env",
+            "content": "host=dev\nport=5021\n"
+          }
+        ]
+      },
+      "artifactRules": [
+        {
+          "path": "node.json",
+          "kind": "file_equals",
+          "value": "{\"host\":\"dev\",\"port\":5021}"
+        }
+      ]
+    },
+    {
+      "key": "data.06",
+      "title": "分组汇总",
+      "input": "读取 qty.csv，按仓库汇总数量，写到 totals.csv。沿用表头，按仓库升序，所有行都以换行结束。 核对文件后最终只回复 DONE。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "DONE"
+        }
+      ],
+      "workspaceFixture": {
+        "files": [
+          {
+            "path": "qty.csv",
+            "content": "site,qty\nB,5\nA,2\nA,7\nB,4\nB,3\n"
+          }
+        ]
+      },
+      "artifactRules": [
+        {
+          "path": "totals.csv",
+          "kind": "file_equals",
+          "value": "site,qty\nA,9\nB,12\n"
+        }
+      ]
+    },
+    {
+      "key": "edit.01",
+      "title": "修复加法",
+      "input": "在 calc.py 中修正加法函数中错误的算术运算符。原地修改，其他字符、空格和末尾换行不变。 核对文件后最终只回复 DONE。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "DONE"
+        }
+      ],
+      "workspaceFixture": {
+        "files": [
+          {
+            "path": "calc.py",
+            "content": "def add(a, b):\n    return a - b\n"
+          }
+        ]
+      },
+      "artifactRules": [
+        {
+          "path": "calc.py",
+          "kind": "file_equals",
+          "value": "def add(a, b):\n    return a + b\n"
+        }
+      ]
+    },
+    {
+      "key": "edit.02",
+      "title": "修复边界",
+      "input": "在 stock.js 中库存刚好满足需求时也应返回真，仅改比较运算符。原地修改，其他字符、空格和末尾换行不变。 核对文件后最终只回复 DONE。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "DONE"
+        }
+      ],
+      "workspaceFixture": {
+        "files": [
+          {
+            "path": "stock.js",
+            "content": "const enough = (stock, need) => stock > need;\n"
+          }
+        ]
+      },
+      "artifactRules": [
+        {
+          "path": "stock.js",
+          "kind": "file_equals",
+          "value": "const enough = (stock, need) => stock >= need;\n"
+        }
+      ]
+    },
+    {
+      "key": "edit.03",
+      "title": "修改端口",
+      "input": "在 app.ini 中仅将 api 的端口改成 5200，保留 metrics 设置。原地修改，其他字符、空格和末尾换行不变。 核对文件后最终只回复 DONE。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "DONE"
+        }
+      ],
+      "workspaceFixture": {
+        "files": [
+          {
+            "path": "app.ini",
+            "content": "[api]\nport=5100\n[metrics]\nport=5100\n"
+          }
+        ]
+      },
+      "artifactRules": [
+        {
+          "path": "app.ini",
+          "kind": "file_equals",
+          "value": "[api]\nport=5200\n[metrics]\nport=5100\n"
+        }
+      ]
+    },
+    {
+      "key": "edit.04",
+      "title": "纠正字段拼写",
+      "input": "在 reader.py 中修正数量字段的拼写，应为 quantity。原地修改，其他字符、空格和末尾换行不变。 核对文件后最终只回复 DONE。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "DONE"
+        }
+      ],
+      "workspaceFixture": {
+        "files": [
+          {
+            "path": "reader.py",
+            "content": "def total(row):\n    return row[\"quanity\"] * row[\"price\"]\n"
+          }
+        ]
+      },
+      "artifactRules": [
+        {
+          "path": "reader.py",
+          "kind": "file_equals",
+          "value": "def total(row):\n    return row[\"quantity\"] * row[\"price\"]\n"
+        }
+      ]
+    },
+    {
+      "key": "edit.05",
+      "title": "保留注释",
+      "input": "在 flags.env 中将生效的 debug 设置改为 false，注释保持原样。原地修改，其他字符、空格和末尾换行不变。 核对文件后最终只回复 DONE。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "DONE"
+        }
+      ],
+      "workspaceFixture": {
+        "files": [
+          {
+            "path": "flags.env",
+            "content": "# debug=true for local runs\ndebug=true\nmode=prod\n"
+          }
+        ]
+      },
+      "artifactRules": [
+        {
+          "path": "flags.env",
+          "kind": "file_equals",
+          "value": "# debug=true for local runs\ndebug=false\nmode=prod\n"
+        }
+      ]
+    },
+    {
+      "key": "edit.06",
+      "title": "修正循环范围",
+      "input": "在 series.py 中把上界改为 n + 1，使函数返回 1 到 n 的闭区间。原地修改，其他字符、空格和末尾换行不变。 核对文件后最终只回复 DONE。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "DONE"
+        }
+      ],
+      "workspaceFixture": {
+        "files": [
+          {
+            "path": "series.py",
+            "content": "def series(n):\n    return list(range(1, n))\n"
+          }
+        ]
+      },
+      "artifactRules": [
+        {
+          "path": "series.py",
+          "kind": "file_equals",
+          "value": "def series(n):\n    return list(range(1, n + 1))\n"
+        }
+      ]
+    },
+    {
+      "key": "repair.01",
+      "title": "缺失路径回退",
+      "input": "先尝试读取 latest.txt，若不存在，读取 backup.txt。只回复可用文件中的编号。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "R-782"
+        }
+      ],
+      "workspaceFixture": {
+        "files": [
+          {
+            "path": "backup.txt",
+            "content": "R-782"
+          }
+        ]
+      }
+    },
+    {
+      "key": "repair.02",
+      "title": "目录发现",
+      "input": "清单可能位于 assets/list.txt。如果找不到，在 assets 目录中查找实际的 txt 文件。只回复其中的颜色名。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "violet"
+        }
+      ],
+      "workspaceFixture": {
+        "files": [
+          {
+            "path": "assets/colors-v2.txt",
+            "content": "violet"
+          },
+          {
+            "path": "assets/notes.md",
+            "content": "red"
+          }
+        ]
+      }
+    },
+    {
+      "key": "repair.03",
+      "title": "空值回退",
+      "input": "检查 primary.ini 的 zone，若为空则读取 fallback.ini 的 zone。只回复最终值。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "asia-4"
+        }
+      ],
+      "workspaceFixture": {
+        "files": [
+          {
+            "path": "primary.ini",
+            "content": "zone=\n"
+          },
+          {
+            "path": "fallback.ini",
+            "content": "zone=asia-4\n"
+          }
+        ]
+      }
+    },
+    {
+      "key": "repair.04",
+      "title": "过期索引",
+      "input": "index.txt 指向报表。若目标缺失，请在 reports 目录找到唯一 CSV，读取首条数据的编号。只回复编号。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "U77"
+        }
+      ],
+      "workspaceFixture": {
+        "files": [
+          {
+            "path": "index.txt",
+            "content": "reports/old.csv"
+          },
+          {
+            "path": "reports/live.csv",
+            "content": "id,status\nU77,ok\n"
+          }
+        ]
+      }
+    },
+    {
+      "key": "repair.05",
+      "title": "配置缺失恢复",
+      "input": "尝试读取 local.ini。若缺失则读取 default.ini。把有效的 timeout 值写入 timeout.txt，仅数字，无换行。 核对文件后最终只回复 DONE。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "DONE"
+        }
+      ],
+      "workspaceFixture": {
+        "files": [
+          {
+            "path": "default.ini",
+            "content": "timeout=37\n"
+          }
+        ]
+      },
+      "artifactRules": [
+        {
+          "path": "timeout.txt",
+          "kind": "file_equals",
+          "value": "37"
+        },
+        {
+          "path": "default.ini",
+          "kind": "file_equals",
+          "value": "timeout=37\n"
+        }
+      ]
+    },
+    {
+      "key": "repair.06",
+      "title": "修复过期缓存",
+      "input": "检查 cache.txt 与 source.txt 的值，若不同则以 source.txt 为准更新 cache.txt，保持源文件不变。 核对文件后最终只回复 DONE。",
+      "rules": [
+        {
+          "kind": "reply_equals",
+          "value": "DONE"
+        }
+      ],
+      "workspaceFixture": {
+        "files": [
+          {
+            "path": "source.txt",
+            "content": "build=734\n"
+          },
+          {
+            "path": "cache.txt",
+            "content": "build=621\n"
+          }
+        ]
+      },
+      "artifactRules": [
+        {
+          "path": "cache.txt",
+          "kind": "file_equals",
+          "value": "build=734\n"
+        },
+        {
+          "path": "source.txt",
+          "kind": "file_equals",
+          "value": "build=734\n"
+        }
+      ]
+    }
+  ]
+}

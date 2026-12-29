@@ -1,8 +1,10 @@
+RunDesk v0.91.0
+
 # 当前能力与后续工作
 
-**RunDesk 0.90.0 / Kun 0.19.0 / worker 协议 16**。完整包默认附带 Kun，两者共用 `kun/sdk`，独立进程运行。协议保持不变。
+**RunDesk 0.91.0 / Kun 0.19.0 / worker 协议 16**。完整包默认附带 Kun，两者共用 `kun/sdk`，独立进程运行。协议保持不变。
 
-0.90.0 支持[任务规划、自主纠错与双引擎对比评测](ENGINE-COMPARISON.md)。
+0.91.0 支持[任务规划、自主纠错与双引擎对比评测](ENGINE-COMPARISON.md)。
 
 0.89.0 增加[有界历史和连续相同读取保护](KUN-ENGINE-REVIEW.md)。新建 Kun 实例时网页默认开启，现有配置保持原行为。
 

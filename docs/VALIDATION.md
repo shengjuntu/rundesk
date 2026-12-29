@@ -1,6 +1,6 @@
 # 验证范围与复验
 
-RunDesk **0.90.0** 的本版验证项目与实际结果见[发布验证记录](validation/current/release-090.json)。
+RunDesk **0.90.0** 的本版验证项目与实际结果见[发布验证记录](validation/current/release-091.json)。
 
 ## 0.90.0 规划与配对评测
 

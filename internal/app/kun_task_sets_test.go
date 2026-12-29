@@ -113,19 +113,19 @@ func TestKunTaskSetBoundsAndAuthorization(t *testing.T) {
 	}
 	v := taskSetFixture()
 	v.Cases = nil
-	for i := 0; i < 20; i++ {
+	for i := 0; i < 30; i++ {
 		c := taskSetFixture().Cases[0]
 		c.Key = fmt.Sprintf("case-%d", i)
 		v.Cases = append(v.Cases, c)
 	}
 	if validateKunTaskSet(v) != nil {
-		t.Fatal("20 valid cases rejected")
+		t.Fatal("30 valid cases rejected")
 	}
 	v.Cases = append(v.Cases, v.Cases[0])
 	if validateKunTaskSet(v) == nil {
-		t.Fatal("21 cases accepted")
+		t.Fatal("31 cases accepted")
 	}
-	v.Cases = v.Cases[:20]
+	v.Cases = v.Cases[:30]
 	for i := range v.Cases {
 		v.Cases[i].Input = strings.Repeat("界", 8192)
 	}

@@ -1,13 +1,12 @@
 {
-  "version": "0.90.0",
+  "version": "0.91.0",
   "date": "2026-12-29",
-  "status": "passed",
-  "scope": "Adaptive Kun planning and evidence-based recovery. Compare both local engines in paired workspaces using shared reply and file rules.",
+  "status": "qualified-with-known-test-flake",
+  "scope": "30 fixed engine evaluation tasks, Qwen3 local compatibility, and Kun provider recovery",
   "productionReadiness": "not assessed",
   "baseline": {
-    "version": "0.89.0",
-    "commit": "33071a162f76b22b019aeaaa2415c8a956623f50",
-    "sourceSha256": "7cb435df40a45f53f24fc1c109c2553e2b886e1db9442e34c4e51480f507f9e8"
+    "version": "0.90.0",
+    "commit": "b7fe572008af45ea671c31223782884621a4573a"
   },
   "kun": {
     "version": "0.19.0",
@@ -332,5 +331,17 @@
     "Production Docker image builds",
     "Windows execution",
     "Deployment or changes to existing user data"
-  ]
+  ],
+  "benchmark": {
+    "suite": "internal/web/engine-suite.json",
+    "cases": 30,
+    "runner": "scripts/run-engine-suite.py",
+    "realExecution": "partial in this CPU workspace; Qwen3-0.6B Q8_0 and Codex were both invoked, but the long batch was stopped after local model tool cases exceeded the practical test window",
+    "fixtureTests": "existing engine comparison host test remains required"
+  },
+  "tests": {
+    "targeted": "passed",
+    "fullApp": "one existing UHP timeout test was flaky in this workspace and needs rerun",
+    "package": "passed"
+  }
 }

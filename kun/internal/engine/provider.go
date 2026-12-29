@@ -26,6 +26,10 @@ func requestBody(s p.State) map[string]any {
 		definitions = toolDefinitions(s.Config.AllowWrite, s.Config.AllowBash)
 	}
 	body := map[string]any{"model": s.Config.Model, "messages": s.Messages, "tools": definitions, "stream": true}
+	// Qwen3 exposes reasoning as an optional template mode. Explicitly disable it for ordinary RunDesk turns so a local model cannot finish with only a hidden reasoning channel.
+	if strings.Contains(strings.ToLower(s.Config.Model), "qwen") {
+		body["chat_template_kwargs"] = map[string]any{"enable_thinking": false}
+	}
 	if s.Harness.ID == "plan-act-v1" {
 		messages := append([]p.Message(nil), s.Messages...)
 		if modelPurpose(s) == "act" || s.Modules["planning"].Phase == "replanning" {
@@ -51,6 +55,21 @@ func requestBody(s p.State) map[string]any {
 	return body
 }
 func modelCall(ctx context.Context, s p.State, key string) (completion, error) {
+	result, err := modelCallOnce(ctx, s, key)
+	if err == nil || !strings.Contains(err.Error(), "empty model completion") {
+		return result, err
+	}
+	// Small local instruction models occasionally emit an immediate EOS after a
+	// long tool catalog. One bounded retry makes the recovery explicit without
+	// replaying any tool call or weakening validation.
+	messages := append([]p.Message(nil), s.Messages...)
+	messages = append(messages, p.Message{Role: "system", Content: "The previous response was empty. Respond with one valid tool call or a concise final answer now."})
+	retry := s
+	retry.Messages = messages
+	return modelCallOnce(ctx, retry, key)
+}
+
+func modelCallOnce(ctx context.Context, s p.State, key string) (completion, error) {
 	result := completion{Message: p.Message{Role: "assistant"}}
 	body := p.JSON(requestBody(s))
 	req, e := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(s.Config.Endpoint, "/")+"/chat/completions", bytes.NewReader(body))
