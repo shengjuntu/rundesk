@@ -1,0 +1,135 @@
+{
+  "version": "0.86.0",
+  "date": "2026-12-29",
+  "status": "passed",
+  "scope": "Read-only trace diagnosis, evidence and timing coverage, isolated host, external Kun 0.17.0, local model fixtures and browser regression checks. No production service or provider qualification.",
+  "productionReadiness": "not assessed",
+  "baseline": {
+    "version": "0.85.0",
+    "sourceSha256": "aaf22181e2435c21aec144d37076c7f3b66a3fad3cb95849f54c39d616350084"
+  },
+  "environment": {
+    "host": "Linux amd64",
+    "go": "go1.25.12",
+    "node": "v24.24.0",
+    "chromium": "158.0.8127.0",
+    "playwright": "1.62.1",
+    "python": "3.12.16"
+  },
+  "checks": [
+    {
+      "id": "go test -json ./...",
+      "status": "passed",
+      "testAndSubtestPasses": 1314,
+      "skipped": [
+        "TestLiveOfficialValidationAndResultProtocol",
+        "TestLivePublicSearch",
+        "TestLiveImmutableDownloads",
+        "TestSkillCenterLiveSkillSpector",
+        "TestSkillDiagnosticCanaryMatchesRealSkillUpValidation",
+        "TestSkillDiagnosticLiveSkillSpector"
+      ],
+      "failures": 0
+    },
+    {
+      "id": "diagnosis and snapshot queries",
+      "status": "passed",
+      "scope": "Failed commands and later successful exits, timeouts, partial collaboration and approvals, HTTP status and cutoff, same-clock overlap and uncovered time, query bounds, member isolation and read-only MCP schemas."
+    },
+    {
+      "id": "independent Kun worker",
+      "status": "passed",
+      "scope": "External Kun 0.17.0 with scripted local model. Checked failed-step citations, pending proposals, frozen source events, original pause state and review lifecycle. The external executable is not packaged."
+    },
+    {
+      "id": "Go dependencies, vet and SDK",
+      "status": "passed",
+      "commands": [
+        "go mod verify",
+        "go vet ./...",
+        "(cd third_party/kun-sdk && go test ./... && go vet ./...)"
+      ]
+    },
+    {
+      "id": "host",
+      "status": "passed",
+      "scope": "Linux packaged --demo executable with loopback HTTP and temporary SQLite. Checked failure classification, event IDs, exact terminal target and unsent question. Automatic tracking, pause across run completion, in-progress output, resume and tail selection across four turns and 28 commands. Artifact and collaboration regressions. Reopened disposable 0.83.0, 0.84.0 and 0.85.0 sessions under 0.86.0, checked actual event IDs, cutoff and SHA-256."
+    },
+    {
+      "id": "Node and Chromium",
+      "status": "passed",
+      "scripts": [
+        "scripts/kun-compare-test.cjs",
+        "scripts/kun-evaluation-test.cjs",
+        "scripts/kun-harness-test.cjs",
+        "scripts/kun-hybrid-ui-test.cjs",
+        "scripts/kun-inspect-test.cjs",
+        "scripts/kun-k4-ui-test.cjs",
+        "scripts/kun-live-ui-test.cjs",
+        "scripts/kun-panels-test.cjs",
+        "scripts/trace-activity-test.cjs",
+        "scripts/trace-agents-host-test.cjs",
+        "scripts/trace-agents-test.cjs",
+        "scripts/trace-agents-ui-test.cjs",
+        "scripts/trace-artifacts-ui-test.cjs",
+        "scripts/trace-artifacts-upgrade-test.cjs",
+        "scripts/trace-board-ui-test.cjs",
+        "scripts/trace-diagnosis-ui-test.cjs",
+        "scripts/trace-files-test.cjs",
+        "scripts/trace-files-ui-test.cjs",
+        "scripts/trace-live-ui-test.cjs",
+        "scripts/trace-playback-test.cjs",
+        "scripts/trace-playback-ui-test.cjs",
+        "scripts/trace-reader-ui-test.cjs",
+        "scripts/trace-terminal-ui-test.cjs",
+        "scripts/trace-timeline-test.cjs",
+        "scripts/trace-timeline-ui-test.cjs",
+        "scripts/trace-topology-test.cjs",
+        "scripts/trace-topology-ui-test.cjs",
+        "scripts/unified-debug-ui-test.cjs"
+      ],
+      "scope": "Diagnostic timing, evidence, terminal and timeline jumps, unsent follow-up drafts, live and frozen views, read-only offline HTML, two runs, zero and sparse history, invalid IDs, delayed responses, fallback polling, visibility, backoff, manual refresh and teardown. Layout at 320, 390, 720 and 1280 px. Regression coverage for artifact views, command terminal, collaboration, file, playback, timeline, reader and Kun UI."
+    },
+    {
+      "id": "Python source and packaging checks",
+      "status": "passed",
+      "commands": [
+        "python3 -B scripts/test_source_hygiene.py",
+        "python3 -B scripts/test_package_release.py",
+        "python3 -B scripts/update-i18n.py --check"
+      ]
+    },
+    {
+      "id": "native Linux portable package",
+      "status": "passed",
+      "checks": [
+        "packaging rejects missing declared shared sources before creating the destination",
+        "staged native executable, all resource hashes, preserved license notices and source version agree",
+        "all six recipe exports work without examples, source ancestry, Python, Node or Docker on PATH",
+        "generic template export reads packaged external resources",
+        "shared sources materialize with local overrides; missing inputs, traversal, metadata injection and symlinks fail",
+        "all six fully self-contained legacy recipes export identical files and permissions without common",
+        "external Dockerfile edits affect new exports while imported context bytes stay frozen",
+        "missing packaged recipes fail visibly rather than falling back into a checkout",
+        "recipe reads/imports create no tasks, sessions or image builds",
+        "packaged launcher handles spaces without Python; frozen custom recipes survive restart with common unavailable"
+      ]
+    },
+    {
+      "id": "Windows amd64",
+      "status": "passed",
+      "scope": "Cross-compiled Windows executable and checked PE target, manifest, resources and embedded web files. Not run on Windows."
+    }
+  ],
+  "sha256": {
+    "RunDesk-v0.86.0-diagnosis-demo.html": "b114555ce867cabdc2c7e6530f139024fcde3ba264108a8f9ef8eafd77644673",
+    "rundesk-v0.86.0-linux-amd64.zip": "138b45bff390b35ccecc07866d5be780cc9d7d1cf7662b6bd3205fbc955eda5e",
+    "rundesk-v0.86.0-windows-amd64.zip": "e9184fdf0f3df5c9267f6113553b997683ea595a79d9a816196046f1c2aab084"
+  },
+  "notRun": [
+    "Real Codex integration",
+    "Live external models, Gitea, A2A endpoints and Docker image builds",
+    "Windows execution",
+    "Deployment or changes to existing user data"
+  ]
+}

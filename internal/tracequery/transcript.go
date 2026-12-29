@@ -18,9 +18,12 @@ import (
 // Transcript is a presentation projection, not another event store. Its activity
 // identity and provenance are shared with the metadata-only observation model.
 type TranscriptArgs struct {
-	RunID  string `json:"runId,omitempty"`
-	Offset int    `json:"offset,omitempty"`
-	Limit  int    `json:"limit,omitempty"`
+	Tail     bool   `json:"tail,omitempty"`
+	Commands bool   `json:"commands,omitempty"`
+	StepID   string `json:"stepId,omitempty"`
+	RunID    string `json:"runId,omitempty"`
+	Offset   int    `json:"offset,omitempty"`
+	Limit    int    `json:"limit,omitempty"`
 }
 type TranscriptBlock struct {
 	Kind     string `json:"kind"`
@@ -30,6 +33,8 @@ type TranscriptBlock struct {
 	Path     string `json:"path,omitempty"`
 }
 type TranscriptEntry struct {
+	Command            *CommandInfo         `json:"command,omitempty"`
+	RepeatKey          string               `json:"repeatKey,omitempty"`
 	ID                 string               `json:"id"`
 	Activity           observation.Activity `json:"activity"`
 	Role               string               `json:"role"`
@@ -56,7 +61,7 @@ const transcriptSourceBytes = 16 << 20
 
 func (r *Reader) Transcript(ctx context.Context, a TranscriptArgs) (TranscriptPage, error) {
 	page := TranscriptPage{SchemaVersion: observation.SchemaVersion, SessionID: r.SessionID, SnapshotThrough: r.Through, Entries: []TranscriptEntry{}, Coverage: "Reading projection of retained runtime evidence, not a complete internal model transcript. Text is structurally redacted; free text is not credential-scanned. Display blocks are bounded to 12000 Unicode characters per entry and source reads to 16 MiB per page. Transport payloads are read separately. Preserve content and evidence completeness flags; missing records do not prove absence."}
-	if a.Offset < 0 || a.Limit < 0 || a.Limit > 50 || utf8.RuneCountInString(a.RunID) > 256 {
+	if a.Tail && (a.StepID != "" || a.Offset != 0) || (a.StepID != "" && a.Offset != 0) || utf8.RuneCountInString(a.StepID) > 256 || a.Offset < 0 || a.Limit < 0 || a.Limit > 50 || utf8.RuneCountInString(a.RunID) > 256 {
 		return page, errors.New("invalid transcript selectors; limit must be at most 50")
 	}
 	if a.Limit == 0 {
@@ -82,7 +87,7 @@ func (r *Reader) Transcript(ctx context.Context, a TranscriptArgs) (TranscriptPa
 	selected := make([]observation.Activity, 0, len(activities))
 	for _, act := range activities {
 		s := steps[act.ID]
-		if !transcriptVisible(act, s) {
+		if !transcriptVisible(act, s) || (a.Commands && !isCommand(s)) {
 			continue
 		}
 		// Display-only echo suppression consumes one preceding host input per
@@ -99,7 +104,25 @@ func (r *Reader) Transcript(ctx context.Context, a TranscriptArgs) (TranscriptPa
 		}
 		selected = append(selected, act)
 	}
+	// Resolve an anchor inside the same session/run/cutoff and filtered set.
+	if a.StepID != "" {
+		found := false
+		for i, act := range selected {
+			if act.ID == a.StepID {
+				a.Offset = i / a.Limit * a.Limit
+				found = true
+				break
+			}
+		}
+		if !found {
+			return page, errors.New("activity unavailable in this transcript scope")
+		}
+	}
 	page.Total = len(selected)
+	// Anchor to the last complete page boundary so Back never overlaps the tail.
+	if a.Tail && page.Total > 0 {
+		a.Offset = (page.Total - 1) / a.Limit * a.Limit
+	}
 	page.Offset = a.Offset
 	if page.Offset > page.Total {
 		page.Offset = page.Total
@@ -155,10 +178,22 @@ func (r *Reader) Transcript(ctx context.Context, a TranscriptArgs) (TranscriptPa
 			}
 			entry.ContentTruncated = true
 		}
-		transcriptContent(&entry, payload)
-		if act.Source == observation.CodexAppServer && !act.EndObserved && (act.Type == "agentMessage" || act.Type == "reasoning") {
-			entry.ContentPartial = true
-			if openItems[key(act.Native.TurnID, act.Native.ItemID)] > 1 {
+		if a.Commands {
+			entry.Role = "tool"
+			entry.Title = shortText(act.Title, 256)
+		} else {
+			transcriptContent(&entry, payload)
+		}
+		if isCommand(s) {
+			commandContent(&entry, payload, a.Commands)
+			if a.Commands && entry.Command.Line != "" {
+				entry.Title = shortText(entry.Command.Line, 256)
+			}
+		}
+		partialCommand := entry.Command != nil && act.StartObserved && !entry.Command.OutputKnown && !entry.ContentUnavailable
+		if act.Source == observation.CodexAppServer && (partialCommand || !act.EndObserved && (act.Type == "agentMessage" || act.Type == "reasoning")) {
+			entry.ContentPartial = !act.EndObserved
+			if !act.EndObserved && openItems[key(act.Native.TurnID, act.Native.ItemID)] > 1 {
 				entry.Activity.Issues = appendUnique(entry.Activity.Issues, "ambiguous_pair")
 				entry.ContentUnavailable = true
 			}
@@ -166,6 +201,10 @@ func (r *Reader) Transcript(ctx context.Context, a TranscriptArgs) (TranscriptPa
 				return page, err
 			}
 		}
+		if entry.Command != nil && !act.EndObserved {
+			entry.ContentPartial = true
+		}
+		entry.RepeatKey = repeatKey(&entry, payload)
 		if len(entry.Blocks) == 0 && (entry.Role == "user" || entry.Role == "assistant" || entry.Role == "reasoning") {
 			entry.ContentUnavailable = true
 		}
@@ -495,7 +534,7 @@ func transcriptContent(e *TranscriptEntry, p map[string]any) {
 	e.Title = shortText(e.Title, 256)
 }
 
-// Only merge retained deltas into a uniquely identified, still-open item. Deltas
+// Only merge retained deltas within a uniquely identified item. Deltas
 // do not establish completion and cannot cross native turns or the fixed cursor.
 func (r *Reader) transcriptDeltas(ctx context.Context, e *TranscriptEntry, budget *int) error {
 	n := e.Activity.Native
@@ -510,12 +549,24 @@ func (r *Reader) transcriptDeltas(ctx context.Context, e *TranscriptEntry, budge
 	method := "item/agentMessage/delta"
 	if e.Activity.Type == "reasoning" {
 		method = "item/reasoning/summaryTextDelta"
+	} else if e.Activity.Type == "commandExecution" {
+		if e.Command == nil || e.Command.OutputKnown {
+			return nil
+		}
+		method = "item/commandExecution/outputDelta"
 	}
 	firstID := int64(0)
 	if len(e.Activity.Evidence) > 0 {
 		firstID = e.Activity.Evidence[0].EventID
 	}
-	rows, err := r.db.QueryContext(ctx, `SELECT id,CASE WHEN json_valid(data) THEN substr(json_extract(data,'$.params.delta'),1,12001) END,length(CAST(data AS BLOB)) FROM events WHERE session=? AND id>? AND id<=? AND method=? AND direction='in' AND CASE WHEN json_valid(data) THEN json_extract(data,'$.params.turnId') END=? AND CASE WHEN json_valid(data) THEN json_extract(data,'$.params.itemId') END=? ORDER BY id LIMIT 10001`, r.SessionID, firstID, r.Through, method, n.TurnID, n.ItemID)
+	through := r.Through
+	if e.Activity.EndObserved {
+		if len(e.Activity.Evidence) < 2 {
+			return nil
+		}
+		through = e.Activity.Evidence[len(e.Activity.Evidence)-1].EventID
+	}
+	rows, err := r.db.QueryContext(ctx, `SELECT id,CASE WHEN json_valid(data) THEN substr(json_extract(data,'$.params.delta'),1,12001) END,length(CAST(data AS BLOB)) FROM events WHERE session=? AND id>? AND id<=? AND method=? AND direction='in' AND CASE WHEN json_valid(data) THEN json_extract(data,'$.params.turnId') END=? AND CASE WHEN json_valid(data) THEN json_extract(data,'$.params.itemId') END=? ORDER BY id LIMIT 10001`, r.SessionID, firstID, through, method, n.TurnID, n.ItemID)
 	if err != nil {
 		return err
 	}
@@ -548,7 +599,13 @@ func (r *Reader) transcriptDeltas(ctx context.Context, e *TranscriptEntry, budge
 		text.WriteString(string(runes))
 		chars += len(runes)
 		if len(e.Activity.Evidence) < 16 {
-			e.Activity.Evidence = append(e.Activity.Evidence, observation.Evidence{EventID: id, ReadWith: "event"})
+			refs := append(e.Activity.Evidence, observation.Evidence{EventID: id, ReadWith: "event"})
+			if e.Activity.EndObserved {
+				// Keep the completion event last when recovered deltas precede it.
+				n := len(refs)
+				refs[n-2], refs[n-1] = refs[n-1], refs[n-2]
+			}
+			e.Activity.Evidence = refs
 		} else {
 			e.Activity.EvidenceTruncated = true
 		}
@@ -561,6 +618,12 @@ func (r *Reader) transcriptDeltas(ctx context.Context, e *TranscriptEntry, budge
 		return err
 	}
 	if text.Len() > 0 {
+		if e.Command != nil {
+			e.Command.OutputKnown = true
+			e.ContentPartial = true
+			e.add("code", text.String(), "结果", "")
+			return nil
+		}
 		initial := ""
 		for _, block := range e.Blocks {
 			if block.Kind == "text" {

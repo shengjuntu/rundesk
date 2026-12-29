@@ -103,6 +103,9 @@ assert(context.kunControlReason({...live,status:'running',queuedControls:[{opera
  await tab('Performance · 用量');assert.equal(dialog.querySelector('.kun-performance').dataset.sequence,'1');
  await tab('Sources · 控制');assert.equal(dialog.querySelector('.kun-sources-state').dataset.runId,'current-run');
  assert.equal(writes.length,0,'read-only panel navigation wrote to the session');
+ assert(byText(dialog,'继续').disabled,'old snapshot silently targeted a different live run');
+ await byText(dialog,'检查当前控制状态').click();
+ assert.equal(writes.length,0,'switching to the current control target issued a command');
  assert(byText(dialog,'允许本次工具调用').disabled);assert(!byText(dialog,'继续').disabled);
  assert(byText(dialog,'应用断点到当前运行').disabled,'unread policy draft can be applied');
  const submission=byText(dialog,'继续').click();assert.equal(writes.length,1);assert.equal(writes[0].body.runId,'current-run');assert.equal(writes[0].body.expectedStateRevision,20);

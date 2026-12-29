@@ -46,13 +46,15 @@ type libraryLink struct {
 	Original bool `json:"original,omitempty"`
 }
 type libraryRun struct {
-	Owner       string               `json:"owner"`
-	SessionID   string               `json:"sessionId"`
-	RunID       string               `json:"runId"`
-	WorkspaceID string               `json:"workspaceId,omitempty"`
-	Before      map[string]string    `json:"before"`
-	Artifacts   *RunArtifactManifest `json:"artifacts,omitempty"`
-	Done        bool                 `json:"done"`
+	TraceManifest   json.RawMessage      `json:"traceManifest,omitempty"`
+	ArtifactJournal bool                 `json:"artifactJournal,omitempty"`
+	Owner           string               `json:"owner"`
+	SessionID       string               `json:"sessionId"`
+	RunID           string               `json:"runId"`
+	WorkspaceID     string               `json:"workspaceId,omitempty"`
+	Before          map[string]string    `json:"before"`
+	Artifacts       *RunArtifactManifest `json:"artifacts,omitempty"`
+	Done            bool                 `json:"done"`
 }
 
 // This is historical evidence about changed output bytes, not a download
@@ -286,7 +288,7 @@ func (m *Manager) DeletePersonal(owner, id string) error {
 	}
 	return nil
 }
-func (m *Manager) outputHashes(s Session, optional bool) (map[string]string, error) {
+func (m *Manager) outputHashes(s Session, optional bool, sizes map[string]int64) (map[string]string, error) {
 	ws, e := m.Workspace(s.WorkspaceID)
 	if e != nil {
 		return nil, e
@@ -345,12 +347,15 @@ func (m *Manager) outputHashes(s Session, optional bool) (map[string]string, err
 		if e != nil {
 			return e
 		}
-		_, digest, e := personalDigest(f)
+		size, digest, e := personalDigest(f)
 		f.Close()
 		if e != nil {
 			return e
 		}
 		out[p] = digest
+		if sizes != nil {
+			sizes[p] = size
+		}
 		return nil
 	})
 	return out, e
@@ -367,7 +372,7 @@ func (m *Manager) preparePersonalRun(s Session, run, owner string) error {
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
-	before, err := m.outputHashes(s, owner == "")
+	before, err := m.outputHashes(s, owner == "", nil)
 	if err != nil && owner != "" {
 		return err
 	}
@@ -392,7 +397,8 @@ func (m *Manager) captureOutputVersions(s Session, atCompletion bool) {
 		if r.Before == nil {
 			return // No baseline to distinguish existing files from new outputs.
 		}
-		hashes, err := m.outputHashes(s, r.Owner == "")
+		sizes := map[string]int64{}
+		hashes, err := m.outputHashes(s, r.Owner == "", sizes)
 		if err != nil {
 			fail(err)
 			return
@@ -409,10 +415,41 @@ func (m *Manager) captureOutputVersions(s Session, atCompletion bool) {
 			basis = "recovery_scan"
 		}
 		r.Artifacts = &RunArtifactManifest{SessionID: s.ID, RunID: s.RunID, WorkspaceID: s.WorkspaceID, Basis: basis, Files: files}
+		// Only the changed metadata goes into the session timeline. Recovery
+		// cannot establish when bytes changed, so it never creates historical evidence.
+		changes := []map[string]any{}
+		if atCompletion {
+			for _, file := range files {
+				item := map[string]any{"path": file.Path, "sha256": file.SHA256, "size": sizes[file.Path], "change": "created"}
+				if prev, exists := r.Before[file.Path]; exists {
+					item["change"] = "updated"
+					item["previousSha256"] = prev
+				}
+				changes = append(changes, item)
+			}
+			for path, prev := range r.Before {
+				if _, ok := hashes[path]; !ok {
+					changes = append(changes, map[string]any{"path": path, "change": "removed", "previousSha256": prev})
+				}
+			}
+			sort.Slice(changes, func(i, j int) bool { return changes[i]["path"].(string) < changes[j]["path"].(string) })
+		}
+		r.ArtifactJournal = true
 		r.Before = nil
 		// Freeze the versions before attempting any personal reference. A
 		// quota error or later retry cannot assign replacement bytes to this run.
-		if err = m.Store.Put("library-run", r.RunID, r); err != nil {
+		if len(changes) > 0 {
+			manifest := map[string]any{"runId": s.RunID, "sessionId": s.ID, "workspaceId": s.WorkspaceID, "basis": basis, "files": changes}
+			// Session event readers may lack file grants. Keep the
+			// manifest in the protected record and expose only a boundary.
+			r.TraceManifest, err = json.Marshal(manifest)
+			if err == nil {
+				err = m.Store.FreezeRunArtifacts(s.ID, s.RunID, r, map[string]any{"runId": s.RunID, "basis": basis, "count": len(changes)})
+			}
+		} else {
+			err = m.Store.Put("library-run", r.RunID, r)
+		}
+		if err != nil {
 			fail(err)
 			return
 		}

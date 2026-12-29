@@ -1,6 +1,125 @@
 # 验证范围与复验
 
-RunDesk **0.76.0** 的本版验证项目与实际结果见[发布验证记录](validation/current/release-076.json)。
+RunDesk **0.86.0** 的本版验证项目与实际结果见[发布验证记录](validation/current/release-086.json)。
+
+## 0.86.0 智能诊断
+
+- `go test ./internal/tracequery ./internal/debugapi ./internal/debugmcp` 覆盖命令、协作、审批、通信、历史边界、并行计时和只读查询约束。
+- `go test ./internal/app -run 'TestDiagnosisAdminMemberAndBoundaries|TestKunDiagnosisFailedStepCitation|TestKunDiagnosticSourceRemainsPausedAndFrozen'` 验证管理员和成员范围以及原任务隔离。后两项需要设置 `RUNDESK_TEST_KUN` 为独立 Kun 的绝对路径，使用本机模拟模型。`RUNDESK_TEST_HOST` 可指定已构建的宿主。
+- `node scripts/trace-diagnosis-ui-test.cjs` 生成并验证离线演示，可附加已生成的 HTML 路径。检查证据跳转、终端、时间轴、追问草稿、跨轮次、迟到响应、历史边界和窄屏。`node scripts/trace-agents-host-test.cjs /path/to/rundesk` 检查真实宿主的诊断和命令定位。
+
+## 0.85.0 实时跟随与历史快照
+
+- `go test ./internal/app -run TestCheckpointIsolationAndTail` 验证交错会话编号、成员权限、固定上界、零快照、倒序翻页和最后一页。
+- `node scripts/trace-live-ui-test.cjs` 在 Chromium 中检查模拟事件、暂停、单次刷新、失败重试、过期响应、隐藏与恢复、断开通知、跨轮次及窄屏。可附加离线 HTML 路径。
+- `node scripts/trace-agents-host-test.cjs /path/to/rundesk` 使用独立数据目录和回环服务测试真实事件流、SQLite 与内嵌页面。四轮模拟任务共 28 条命令，检查尾页和回切轮次。
+- `node scripts/trace-artifacts-upgrade-test.cjs /path/to/old/rundesk /path/to/new/rundesk` 支持 0.83.0、0.84.0 和 0.85.0 启动的临时数据目录，使用 0.86.0 复验历史事件 ID 与文件内容。
+
+## 0.84.0 制品追踪
+
+- `go test ./internal/debugapi ./internal/debugmcp ./internal/app` 验证查询参数、应用权限、清单采集、旧数据、相同大小的文件覆盖、移除、链接路径、零快照和跨轮次隔离。Kun 固定记录覆盖写入匹配、失败和多次相同写入。
+- `node scripts/trace-artifacts-ui-test.cjs` 使用 Chromium 复验双向跳转、同路径筛选、长列表分页、迟到响应、320 至 1366 像素布局和离线访问。可传入 `node scripts/trace-files-demo.cjs --artifacts > demo.html` 生成的文件。
+- `node scripts/trace-agents-host-test.cjs /path/to/rundesk` 使用临时数据目录启动隔离的演示服务，核对有补丁及无补丁的两个示例，读取快照，校验下载内容，并回归命令和协作轨迹。
+- `node scripts/trace-artifacts-upgrade-test.cjs /path/to/old/rundesk /path/to/new/rundesk` 先用 0.83.0 程序包生成带文件的会话，再用当前版本打开同一临时目录。核对旧清单可见范围和内容摘要。
+
+Linux 程序包使用模拟运行时验证。外部 Codex、独立 Kun、生产环境和 Windows 实机执行未覆盖。
+
+## 0.83.0 活动流与命令终端
+
+- `go test ./internal/tracequery ./internal/app` 验证同一调用在命令页和活动页的定位、跨范围拒绝、输出边界、Kun Bash 解析和历史增量保留。
+- `node scripts/trace-activity-test.cjs` 核对不能折叠的情况，并检查来源身份、分页和 Unicode 文本。
+- `node scripts/trace-terminal-ui-test.cjs` 用 Chromium 检查 5 次折叠、逐次展开、失败独立显示、命令及输出搜索、复制、时间轴与来源跳转，以及 85 条记录跨页定位。可在末尾传入用 `node scripts/trace-files-demo.cjs --activity > demo.html` 生成的离线文件。
+- `node scripts/trace-agents-host-test.cjs /path/to/rundesk` 启动回环地址上的独立演示进程，用临时 SQLite 数据验证嵌入式界面、固定快照和长输出补齐，同时回归协作轨迹。
+
+模拟事件和独立演示不覆盖外部模型、独立 Kun 进程或真实生产数据。Windows 包在 Linux 上交叉编译，未在 Windows 系统启动。
+
+## 0.82.0 执行拓扑与线程拓扑
+
+调度测试覆盖委派、补查返回、负责人汇总、持久化和读取接口。使用 160 组确定性任务图枚举路径，用逐毫秒计数核对并发与重叠，另测并列、零跨度、时间倒序、成环和缺失证据。浏览器测试检查节点定位、排名排序、回放截断、窄屏和独立 HTML。宿主回归启动临时 Linux 模拟服务，检查 SQLite 事件和嵌入资源。下方的 Go、SDK 和打包检查仍适用。
+
+```sh
+node scripts/trace-topology-test.cjs
+node scripts/trace-files-demo.cjs --topology > topology.html
+node scripts/trace-topology-ui-test.cjs topology.html
+node scripts/trace-board-ui-test.cjs
+node scripts/trace-agents-host-test.cjs ./bin/rundesk
+```
+
+可运行包未附带独立 Kun。Windows 包采用交叉编译，未进行 Windows 本机运行验证。测试未连接生产模型和外部 A2A 服务。
+
+## 0.81.0 多 Agent 动态回放
+
+会话检查覆盖开始与结束交错、缺失边界、回退后隐藏后续结果、进度定位、倍速、自动停止、页签与轮次切换、键盘操作和 320 至 1366 像素布局。宿主回归启动 Linux 模拟服务，写入 SQLite，再用内嵌页面逐步查看等待和回报。委派树检查覆盖状态持久化、轮询去重、首帧合并、旧任务回退和只读交互。浏览器测试依赖 Playwright 和 Chromium，可指定 `PLAYWRIGHT_PATH`、`CHROMIUM_PATH` 和 `UI_SCREENSHOT_DIR`。
+
+```sh
+go mod verify
+go test ./...
+go vet ./...
+(cd third_party/kun-sdk && go test ./... && go vet ./...)
+make build
+node scripts/trace-playback-test.cjs
+node scripts/trace-playback-ui-test.cjs
+node scripts/trace-board-ui-test.cjs
+node scripts/trace-agents-host-test.cjs ./bin/rundesk
+node scripts/trace-files-demo.cjs --agents > replay.html
+```
+
+两组演示均为模拟记录。没有连接真实模型、独立 Kun worker、线上 Gitea 或 A2A 服务。Windows 包完成交叉编译，未在 Windows 实机运行。下文保留各历史版本的验证说明。
+
+## 0.80.0 多 Agent 协作
+
+本版验证覆盖固定快照、部分回报、缺少身份、跨页定位、轮次切换、P2P 补查关联持久化、历史记录、移动端和跨视图跳转。宿主测试会在临时目录启动编译好的 Linux 程序，在回环地址使用模拟协议，写入真实 SQLite 日志，通过调试 HTTP 接口和嵌入浏览器界面检查事件并定位来源。跨会话树界面使用确定性的调度数据。其他 Go 测试、前端回归和打包检查详见发布验证记录。
+
+```sh
+go mod verify
+go test ./...
+go vet ./...
+(cd third_party/kun-sdk && go test ./... && go vet ./...)
+make build
+node scripts/trace-agents-test.cjs
+node scripts/trace-agents-ui-test.cjs
+node scripts/trace-board-ui-test.cjs
+node scripts/trace-agents-host-test.cjs ./bin/rundesk
+node scripts/trace-files-demo.cjs --agents > agents.html
+```
+
+浏览器测试依赖 Playwright 和 Chromium，可以指定 `PLAYWRIGHT_PATH`、`CHROMIUM_PATH` 和 `UI_SCREENSHOT_DIR`。测试不连接真实模型、独立 Kun worker、线上 Gitea 或 A2A 服务。Windows 包在 Linux 上交叉编译，未进行 Windows 实机运行。以下小节保留各历史版本当时的验证范围。
+
+## 0.79.0 文件变更
+
+新增两组文件检查，用项目中的真实前端代码和模拟调试响应验证 Codex 与 Kun 文件记录。浏览器测试检查离线运行、原样文本渲染、分块补齐、跨页定位、轮次切换、快照边界、移动端布局及只读请求。原时间轴和 Kun 调试回归继续运行。本版完整检查清单见上方记录。
+
+```sh
+node scripts/trace-files-test.cjs
+node scripts/trace-files-ui-test.cjs
+node scripts/trace-files-demo.cjs > demo.html
+```
+
+用浏览器打开生成的演示文件即可切换 Codex 或 Kun 示例。它只包含模拟数据，离线加载，无服务连接。文件查看、时间轴和来源跳转共用产品组件。线上诊断、控制、采集及部署功能不在演示范围内。测试使用 Playwright 和 Chromium，可用 `PLAYWRIGHT_PATH`、`CHROMIUM_PATH` 和 `UI_SCREENSHOT_DIR` 设置路径。
+
+0.79.0 当时的验证环境没有可用的 Go 编译器，构建和 Go 测试未能启动。未连接真实 worker 和模型，服务端集成与实际部署仍待验证。
+
+### 0.78.0 记录说明
+
+下节保留 0.78.0 的历史验证范围。
+
+## 0.78.0 时间轴与 Kun 调试
+
+本次验收范围为源码、前端逻辑和本地 Chromium 交互。浏览器测试加载源码中的界面文件，使用固定接口响应。另用一份历史日志提取的 125 条时间记录和 42 条调用记录做离线回放，核对完整调用、未配对调用、间隔与来源跳转。原始日志和回放数据不随包分发。
+
+```sh
+node scripts/trace-timeline-test.cjs
+node scripts/kun-inspect-test.cjs
+node scripts/kun-panels-test.cjs
+node scripts/unified-debug-ui-test.cjs
+node scripts/trace-timeline-ui-test.cjs
+python3 -B scripts/update-i18n.py --check
+python3 -B scripts/check-source.py --verify-manifest
+```
+
+浏览器测试依赖 Playwright 和 Chromium，允许用 `PLAYWRIGHT_PATH` 和 `CHROMIUM_PATH` 指定本地安装。可选的 `UI_SCREENSHOT_DIR` 用于保存截图。
+
+本次运行环境没有可用的 Go 编译器，`make build` 与 `go test ./...` 未进入编译和测试阶段。未启动真实 RunDesk 服务、Kun worker 或模型。正式部署前应完成 Go 构建和后端测试，并在测试会话中核对实时快照、暂停、单步与继续。
 
 ## 0.75.1 公共工具基础层修复的历史验证
 

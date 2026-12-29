@@ -1,0 +1,98 @@
+/* Event spacing is ordinal. Keep thread labels in view on narrow screens. */
+.debug-workbench[data-panel=agents]>.dialog-head{padding:0 0 6px}
+.debug-workbench[data-panel=agents]>.help{margin:8px 0;font-size:12px;overflow-wrap:anywhere}
+.debug-workbench[data-panel=agents] .debug-run-pages:has(button:first-of-type:disabled):has(button:last-of-type:disabled){display:none}
+.debug-workbench[data-panel=agents] .debug-workbench-tabs{padding:5px 0;margin-bottom:12px}
+.debug-workbench[data-panel=agents] .debug-scope label{display:flex;align-items:center;gap:12px;white-space:nowrap;min-width:0}
+.debug-workbench[data-panel=agents] .debug-scope select{padding:7px;min-width:0}
+.rd-agents{--edge:#dce3ee;--ink:#1e2b42;--quiet:#5d6e87;--focus:#3e56c0;--soft:#f4f7fc;--sel:#eff3ff;--back:#fff;color:var(--ink);font-size:13px;line-height:1.55;container-type:inline-size}
+.rd-agents *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
+.rd-agents button,.rd-agents select{padding:6px 10px;font:inherit;line-height:1.4;border-radius:7px;border:1px solid var(--edge);background:var(--back);color:inherit;white-space:normal}
+.rd-agents button:hover:not(:disabled){background:var(--soft);border-color:#b3c0e0}
+.rd-agents button:focus-visible,.rd-agents select:focus-visible{outline:2px solid #5369d0;outline-offset:-2px}
+.rd-agents button[aria-pressed=true]{color:var(--focus);border-color:#bac7f2;background:var(--sel)}
+.rd-agents .ra-notice,.rd-agents .ra-controls,.rd-agents .ra-caption,.rd-agents .ra-detail-head,.rd-agents .ra-row,.rd-agents .ra-person{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rd-agents .ra-notice:not(:empty){border-radius:8px;background:var(--soft);padding:12px;margin:6px 0}
+.rd-agents .ra-muted,.rd-agents .ra-caption{font-size:12px;color:var(--quiet);font-weight:400}
+.rd-agents .ra-count{margin-right:8px;font-size:15px}
+.rd-agents .ra-controls select{margin-left:auto;max-width:min(100%,290px);white-space:nowrap;text-overflow:ellipsis}
+.rd-agents .ra-badge{display:inline-block;background:#ecf0f8;color:#4d5b78;padding:2px 6px;border-radius:5px;font-size:11px;font-weight:500;line-height:1.5}
+.rd-agents .ra-warn{background:#fff3dc;color:#895517}
+.rd-agents .ra-ok{background:#e2f6ef;color:#116957}
+.rd-agents .ra-fail,.rd-agents .ra-alert{background:#ffebe7;color:#ac3529}
+.rd-agents .ra-scroll{overflow:auto;max-height:392px;border:1px solid var(--edge);border-radius:10px;margin-top:10px;background:var(--back);isolation:isolate}
+.rd-agents .ra-grid{display:flex;min-width:100%;width:max-content;align-items:stretch}
+.rd-agents .ra-labels{flex:0 0 204px;position:sticky;left:0;z-index:2;background:#fff;border-right:1px solid var(--edge)}
+.rd-agents .ra-corner,.rd-agents .ra-lane,.rd-agents .ra-head{display:flex;align-items:center;justify-content:space-between;padding:0 12px;width:100%;height:52px;border:0;border-bottom:1px solid var(--edge);border-radius:0;text-align:left;gap:6px}
+.rd-agents .ra-corner,.rd-agents .ra-head{position:sticky;top:0;z-index:1;background:var(--soft);font-weight:600}
+.rd-agents .ra-identity{flex:1}
+.rd-agents .ra-identity>*{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rd-agents .ra-lane:last-child{border-bottom:0}
+.rd-agents .ra-column{display:flex;flex-direction:column;align-items:stretch;flex:1 0 86px;min-width:86px;padding:0;border:0;border-radius:0;color:var(--focus);border-right:1px dotted var(--edge);font-size:12px}
+.rd-agents .ra-column:last-child{border-right:none}
+.rd-agents .ra-column.ra-danger{color:#b43e36}
+.rd-agents .ra-column.ra-return{color:#057665}
+.rd-agents .ra-column.ra-wait{color:#8654ae}
+.rd-agents .ra-column[aria-pressed=true]{box-shadow:inset 0 -3px currentColor}
+.rd-agents .ra-column[aria-pressed=true] .ra-head{background:#e3eafe}
+.rd-agents .ra-head{flex-direction:column;justify-content:center;gap:0;overflow:hidden;text-align:center;padding:0 4px}
+.rd-agents .ra-head b{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd-agents .ra-track{position:relative;width:100%;background:repeating-linear-gradient(transparent 0 25px,#dce3ee 25px 26px,transparent 26px 52px)}
+.rd-agents .ra-track svg{display:block;margin:auto;max-width:none;max-height:none}
+.rd-agents .ra-mark{position:absolute;left:0;width:100%;text-align:center;font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rd-agents .ra-caption{column-gap:14px;row-gap:2px;margin:7px 0 12px}
+.rd-agents .ra-bottom{display:grid;grid-template-columns:minmax(210px,26%) minmax(0,1fr);gap:14px}
+.rd-agents .ra-rail{display:flex;flex-direction:column;gap:3px;max-height:354px;overflow:auto}
+.rd-agents .ra-link{display:flex;gap:8px;text-align:left;align-items:center;border:1px solid transparent;padding:8px}
+.rd-agents .ra-link>*{flex-shrink:0}
+.rd-agents .ra-path{color:var(--quiet);font-size:12px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;flex:1}
+.rd-agents .ra-alert{width:17px;border-radius:50%;text-align:center;font-weight:600}
+.rd-agents .ra-detail{border:1px solid var(--edge);border-radius:10px;padding:12px 15px;display:grid;align-content:start;gap:8px}
+.rd-agents .ra-detail-head{justify-content:space-between;margin-bottom:5px}
+.rd-agents .ra-detail-head strong{font-size:16px}
+.rd-agents .ra-detail-head button{font-size:12px;padding:5px 8px}
+.rd-agents .ra-person{gap:10px}
+.rd-agents .ra-person .ra-muted{min-width:54px}
+.rd-agents .ra-prompt,.rd-agents .ra-message{white-space:pre-wrap;max-height:160px;overflow:auto}
+.rd-agents .ra-prompt{background:var(--soft);padding:10px 12px;border-radius:6px}
+.rd-agents .ra-report{padding:5px 10px;border-left:3px solid var(--edge);display:grid;gap:3px}
+.rd-agents .ra-active{border-color:var(--focus)}
+.rd-agents .ra-message{color:#435675;margin-bottom:4px}
+.trace-reader .trace-entry-meta:has(.trace-agent-button){flex-wrap:wrap;row-gap:4px}
+.trace-reader .trace-agent-button{font-size:11px;padding:3px 6px;border-color:transparent;background:transparent;color:var(--accent,#445ec0);white-space:nowrap;margin-left:auto}
+.trace-reader .trace-agent-button+.trace-evidence-button{margin-left:0}
+@container(max-width:760px){
+ .rd-agents .ra-bottom{grid-template-columns:minmax(0,1fr);gap:8px}
+ .rd-agents .ra-rail{flex-direction:row;overflow-x:auto}
+ .rd-agents .ra-link{flex-shrink:0}
+ .rd-agents .ra-path{display:none}
+ .rd-agents .ra-controls select{margin-left:0}
+ .rd-agents .ra-labels{flex-basis:125px}
+ .rd-agents .ra-corner,.rd-agents .ra-lane{padding:0 6px;font-size:11px;gap:3px}
+ .rd-agents .ra-identity .ra-muted,.rd-agents .ra-lane .ra-badge{font-size:10px}
+ .rd-agents .ra-lane .ra-badge{padding:2px 4px}
+ .rd-agents .ra-column{min-width:70px;flex-basis:70px}
+ .rd-agents .ra-detail{padding:10px}
+ .rd-agents .ra-controls button{font-size:12px;padding:5px 7px}
+}
+.rd-agents .ra-now{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:13px;font-variant-numeric:tabular-nums}
+.rd-agents .ra-now .ra-muted{overflow-wrap:anywhere}
+.rd-agents .ra-now .ra-badge:first-child{color:#3149ad;background:#e6ecff;font-weight:650;font-size:13px}
+.rd-agents.ra-playing .ra-lane:disabled{opacity:1;cursor:default}
+.rd-agents.ra-playing .ra-column{flex:0 0 max(84px,calc((100cqi - 206px)/12))}
+.rd-agents.ra-playing .ra-grid{background:repeating-linear-gradient(transparent 0 25px,#e6ebf4 25px 26px,transparent 26px 52px) 0 52px}
+.rd-agents.ra-playing .ra-grid:after{content:'';flex:1;background:var(--soft);border-bottom:1px solid var(--edge);height:51px;align-self:start}
+.rd-agents.ra-playing .ra-column .ra-head{border-bottom-color:#dbe3ef}
+.rd-agents .ra-from{color:var(--focus)}
+.rd-agents.ra-playing .ra-column[aria-pressed=true] .ra-head{box-shadow:inset 0 3px currentColor}
+@media (prefers-reduced-motion:no-preference){
+ .rd-agents.ra-playing .ra-column[aria-pressed=true] .ra-track svg{animation:ra-arrive .22s ease-out}
+ @keyframes ra-arrive{from{opacity:.64;transform:translateX(-4px)}to{opacity:1;transform:translateX(0)}}
+}
+@container(max-width:760px){
+ .rd-agents.ra-playing .ra-column{flex-basis:72px}
+ .rd-agents .ra-now .ra-muted{font-size:11px}
+ .rd-agents .ra-controls .ra-launch{margin-right:auto}
+}
+.rd-agents .ra-outcome{font-size:12px;color:#245a54;font-weight:550}
+@container(max-width:480px){.rd-agents .ra-outcome{order:1;flex-basis:100%}}

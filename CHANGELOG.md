@@ -1,5 +1,70 @@
 # Changelog
 
+## 0.86.0 — 2026-12-29
+
+- Added read-only diagnosis for a selected run and host event boundary, including command failures, approvals, agent reports, service responses and missing evidence.
+- Showed the five longest measured steps, time without overlap, overlapping intervals and gaps. Linked findings to original events, steps, terminal, model requests and timeline.
+- Added checks and verification guidance with an optional, unsent follow-up draft. The external Kun 0.17.0 worker and protocol 16 remain separate.
+- Added `kind=diagnosis` and `debug_diagnosis`, an offline walkthrough and regression checks against an isolated host and external worker.
+
+## 0.85.0 — 2026-12-29
+
+- Added [live trace following](docs/TRACE.md#trace-live) to the existing inspector. Running sessions follow automatically. Opening evidence or paging freezes the view. A pending count tracks events from this session.
+- Browse host history by time and event ID, including the empty snapshot. Resume to load the newest bounded activity or command page with the selected run filter.
+- Reuse the session event stream with a polling fallback. Changes to the run, session and snapshot invalidate stale reads.
+- Added read-only `checkpoints` queries and `debug_checkpoints` for exact session counts. Added `sort=latest` to transcript queries. No database or Kun protocol migration.
+
+## 0.84.0 — 2026-12-29
+
+- Added [artifact history](docs/TRACE.md#trace-artifacts) to the trace workbench. Inspect output changes, versions at the same path, removals and original event IDs. Browse current files separately.
+- Recorded the manifest and its journal boundary in one transaction at run completion. Older manifests can use an explicit terminal record. Recovery scans carry no historical attribution.
+- Linked matching recorded writes to activity, step, file change and timeline views. Unique content and path matches are required. Ambiguous writes remain unconfirmed.
+- Added a read-only `artifacts` debug query and `debug_artifacts` MCP tool. Downloads with `sha256` use a verified temporary copy, preserving the existing file permissions.
+- No database migration or changes to the external Kun worker protocol.
+
+## 0.83.0 — 2026-12-29
+
+- Reworked the [activity feed](docs/TRACE.md#activity-stream) with command, other tool and attention filters. Append up to five pages to inspect repetitions across page boundaries.
+- Grouped consecutive, equivalent successful calls without changing source events or step identity. Each group shows the invocation count, cumulative recorded time and whether displayed results differ.
+- Added a read-only command terminal for Codex and Kun Bash. Search, copy and inspect saved output, navigate to the exact activity, source event or timeline, and load retained long output on demand.
+- Added optional `type=command` and `stepId` selectors to the transcript query. The database, external Kun version and worker protocol are unchanged.
+
+## 0.82.0 — 2026-12-29
+
+- Added [execution topology](docs/COLLABORATION.md#execution-topology) to the collaboration board. Inspect dependencies, equal critical paths, task slack, overlapping execution, queue delays and bottlenecks.
+- Recorded scheduler prerequisites at delegation, P2P continuation and leader wake-up. Collaboration reads join retained local queue times without copying task inputs into the graph. The original task tree and scheduling rules stay unchanged.
+- Added [thread topology](docs/TRACE.md#thread-topology) for Codex sessions and playback. Trace spawns and measured waits back to their source calls. The standalone demo now includes both graphs and duration charts.
+
+## 0.81.0 — 2026-12-29
+
+- Added [read-only session playback](docs/TRACE.md#trace-playback) with pause, variable speed, single steps, seeking and keyboard controls. Rewinding removes later reports, completion times and thread identities.
+- Added [scheduler playback](docs/COLLABORATION.md#board-playback) to the collaboration tree. The host retains up to 256 observations, including a complete first checkpoint. Older boards without observations show creation order only.
+- Preserved the original selection when leaving playback and stopped outgoing players during navigation. Added both examples to the offline browser demo.
+
+## 0.80.0 — 2026-12-27
+
+- Added an interactive [agent collaboration view](docs/TRACE.md#trace-agents) to the session workbench. Inspect thread delegations, waits, partial returns and failures at a fixed event cutoff. Jump to the timeline, step inspector and event evidence.
+- Preserved bounded start and end observations for Codex collaboration items. Concurrent reports require distinct running threads in the same event.
+- Added a [cross-session task tree](docs/COLLABORATION.md) with explicit P2P continuation links and local session trace navigation. Existing scheduling parents remain unchanged.
+- Added a simulated collaboration turn to the Go demo host, a standalone browser example and regression tests. See [validation](docs/VALIDATION.md).
+
+## 0.79.0 — 2026-12-27
+
+- Added [file history](docs/TRACE.md#trace-files) to the workbench. Group Codex patches and Kun write or edit requests by recorded path within the current run. Switch between unified and side-by-side views.
+- Link a file occurrence to the timeline, step inspector, source records and applicable Kun snapshots. Keep the same event cutoff. Incomplete previews can be expanded from retained source events on demand.
+- Added a self-contained offline example and browser regression coverage. See [validation](docs/VALIDATION.md) for scope and remaining service checks.
+
+## 0.78.0 — 2026-12-27
+
+- Added an interactive [timeline](docs/TRACE.md#trace-timeline) to the shared Codex and Kun workbench. It separates worker, host and transport clocks and links spans or event gaps to their original evidence.
+- Added per-run zoom, panning, attention filters, interval ranking, explicit partial coverage and on-demand step previews. Unpaired calls retain an unknown duration.
+- Restored the embedded Kun debugger, including snapshot selection and live controls. Control actions check the target run and revision. Planning and execution calls at the same step retain separate evidence.
+- This is a source update. See [validation scope](docs/VALIDATION.md) for the browser checks and remaining service-level checks.
+
+## 0.77.0 — 2026-12-11
+
+Bots can ask an application to check a named source, record the scope of the check, and investigate changes. The news2douyin 0.87.0 adapter exposes this in each opted-in focus. See the [Bot protocol](docs/BOTS.md).
+
 ## 0.76.0 — 2026-11-27
 
 Persistent application bots own a mission, observation receipts, evidence-backed judgments and a multi-question agenda. A due expectation can reserve a new action in the host while its application is offline. News2douyin is the first sensor and research adapter. [Setup and protocol](docs/BOTS.md).

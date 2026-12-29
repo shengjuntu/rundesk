@@ -308,6 +308,7 @@ function renderDebug() {
             el(
               "div",
               { class: "row" },
+              ...(window.RunDeskArtifacts?[button(rdText("制品记录"),()=>RunDeskDebug.open(state.session,{panel:"artifacts",artifactPath:f.path}),"quiet")]:[]),
               button(rdText("预览"), () => previewFile(f), "quiet"),
               el("a", { href: fileURL(f.path) }, rdText("下载 ↓")),
             ),

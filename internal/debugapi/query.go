@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/url"
 	"strconv"
+	"strings"
 	"unicode/utf8"
 
 	p "github.com/your-org/kun/sdk/protocol"
@@ -13,7 +14,7 @@ import (
 
 const MaxResponseBytes = 4 << 20
 
-var Kinds = []string{"overview", "run", "events", "event", "context", "tools", "budget", "modules", "breakpoints", "actions", "snapshot", "evidence", "diff", "runs", "steps", "step", "issues", "statistics", "llm_requests", "llm_request", "observations", "activity", "transcript"}
+var Kinds = []string{"overview", "run", "events", "event", "context", "tools", "budget", "modules", "breakpoints", "actions", "snapshot", "evidence", "diff", "runs", "steps", "step", "issues", "statistics", "llm_requests", "llm_request", "observations", "activity", "transcript", "artifacts", "checkpoints", "diagnosis"}
 
 type Query struct {
 	Kind         string `json:"kind"`
@@ -46,13 +47,15 @@ func Fields(kind string) []string {
 		return []string{"through", "after", "runId", "source", "recordKind", "limit"}
 	case "activity":
 		return []string{"through", "runId", "source", "recordKind", "offset", "limit"}
+	case "artifacts":
+		return []string{"through", "runId", "offset", "limit", "query", "stepId", "type"}
 	case "transcript":
-		return []string{"through", "runId", "offset", "limit"}
+		return []string{"through", "runId", "offset", "limit", "type", "stepId", "sort"}
 	case "llm_requests":
 		return []string{"through", "runId", "offset", "limit"}
 	case "llm_request":
 		return []string{"through", "runId", "eventId", "section", "messageIndex", "offset", "limit"}
-	case "events":
+	case "events", "checkpoints":
 		return []string{"after", "through", "limit"}
 	case "event":
 		return []string{"eventId", "through", "offset", "limit"}
@@ -62,6 +65,8 @@ func Fields(kind string) []string {
 		return []string{"through", "runId", "type", "status", "query", "sort", "offset", "limit"}
 	case "step":
 		return []string{"through", "runId", "stepId"}
+	case "diagnosis":
+		return []string{"through", "runId"}
 	case "statistics":
 		return []string{"through", "runId", "type", "status", "query"}
 	case "diff":
@@ -98,11 +103,22 @@ func (q Query) Validate() error {
 			return fmt.Errorf("debug text selector too long")
 		}
 	}
-	if q.Sort != "" && q.Sort != "recorded" && q.Sort != "duration_desc" && q.Sort != "duration_asc" {
+	if q.Sort != "" && q.Sort != "recorded" && q.Sort != "duration_desc" && q.Sort != "duration_asc" && !(q.Kind == "transcript" && q.Sort == "latest") {
 		return fmt.Errorf("unsupported step sort")
 	}
 	switch q.Kind {
+	case "artifacts":
+		if q.Type != "" && (q.Type != "path" || q.Search == "") {
+			return fmt.Errorf("artifact type=path requires a path query")
+		}
+		if q.Limit > 50 {
+			return fmt.Errorf("at most 50 artifact versions per page")
+		}
+		return nil
 	case "transcript":
+		if q.Sort != "" && (q.Sort != "latest" || q.Offset != 0 || q.StepID != "") || q.Type != "" && q.Type != "command" || q.StepID != "" && q.Offset != 0 {
+			return fmt.Errorf("invalid transcript type or conflicting page anchor")
+		}
 		if q.Limit > 50 {
 			return fmt.Errorf("at most 50 transcript entries per page")
 		}
@@ -144,6 +160,11 @@ func (q Query) Validate() error {
 			return fmt.Errorf("unsupported model request section")
 		}
 		return nil
+	case "diagnosis":
+		if strings.TrimSpace(q.RunID) == "" {
+			return fmt.Errorf("diagnosis requires runId")
+		}
+		return nil
 	case "runs", "steps", "step", "issues", "statistics":
 		if q.Limit > 50 {
 			return fmt.Errorf("at most 50 projected records per page")
@@ -152,11 +173,11 @@ func (q Query) Validate() error {
 			return fmt.Errorf("stepId required")
 		}
 		return nil
-	case "overview", "events", "event":
+	case "overview", "events", "checkpoints", "event":
 		if q.Sequence != 0 || q.FromSequence != 0 {
 			return fmt.Errorf("host queries do not accept Kun sequences")
 		}
-		if q.Kind == "events" && (q.Limit > 200 || q.Through != nil && q.After > *q.Through) {
+		if (q.Kind == "events" || q.Kind == "checkpoints") && (q.Limit > 200 || q.Through != nil && q.After > *q.Through) {
 			return fmt.Errorf("invalid event page")
 		}
 		if q.Kind == "event" && (q.EventID == 0 || q.Limit > 16000) {
@@ -276,7 +297,7 @@ type Result struct {
 }
 
 func Projection(kind string) bool {
-	return kind == "runs" || kind == "steps" || kind == "step" || kind == "issues" || kind == "statistics"
+	return kind == "runs" || kind == "steps" || kind == "step" || kind == "issues" || kind == "statistics" || kind == "diagnosis"
 }
 
 func Observation(kind string) bool { return kind == "llm_requests" || kind == "llm_request" }

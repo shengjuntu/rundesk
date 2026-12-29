@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	p "github.com/your-org/kun/sdk/protocol"
 	"github.com/shengjuntu/rundesk/internal/store"
+	p "github.com/your-org/kun/sdk/protocol"
 )
 
 func TestDiagnosticReviewLifecycle(t *testing.T) {
@@ -66,7 +66,7 @@ func TestDiagnosticReviewLifecycle(t *testing.T) {
 	if _, err = m.SetAgentRuntime(instance.ID, instance.Revision, p.Config{Kind: "kun", Endpoint: model.URL + "/v1", Model: "review-fixture", PauseBeforeModel: true}); err != nil {
 		t.Fatal(err)
 	}
-	source, err := m.CreateSession(m.Workspaces()[0].ID, "paused source", "")
+	source, err := createInternalSessionFixture(m, m.Workspaces()[0].ID, "paused source", "")
 	if err != nil {
 		t.Fatal(err)
 	}

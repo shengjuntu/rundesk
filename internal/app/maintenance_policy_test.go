@@ -7,14 +7,28 @@ import (
 	"strings"
 	"testing"
 
-	p "github.com/your-org/kun/sdk/protocol"
 	"github.com/shengjuntu/rundesk/internal/store"
+	p "github.com/your-org/kun/sdk/protocol"
 )
 
 // Retained runtime tests create host-owned/legacy records explicitly. They do
 // not use the retired public daily-conversation admission for their fixtures.
 func createInternalSessionFixture(m *Manager, wid, title, model string, ids ...string) (Session, error) {
 	return m.createSession(wid, title, model, instanceID(ids), SessionSource{}, nil)
+}
+
+// Simulate retained records created before daily Kun admission was retired.
+func retainedKunApplication(t *testing.T, m *Manager, wid, iid, appID string) Session {
+	t.Helper()
+	session, err := createInternalSessionFixture(m, wid, "legacy application", "", iid)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session.Source = SessionSource{Kind: "application", AppID: appID}
+	if err = m.update(session.ID, func(s *Session) { s.Source = session.Source }); err != nil {
+		t.Fatal(err)
+	}
+	return session
 }
 
 func TestMaintenanceDailyAdmissionAndHistoricalRead(t *testing.T) {

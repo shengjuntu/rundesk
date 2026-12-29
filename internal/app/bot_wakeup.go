@@ -32,7 +32,7 @@ func (m *Manager) wakeDueBots(now time.Time) {
 			return
 		}
 		if NextBotDue(bot, now) {
-			if _, err := m.StepBot(bot.AppID, bot.Key, BotStepInput{Epoch: bot.Epoch}); err != nil {
+			if _, err := m.stepBotAt(bot.AppID, bot.Key, BotStepInput{Epoch: bot.Epoch}, now.UTC()); err != nil {
 				log.Printf("bot agenda wake %s/%s: %v", bot.AppID, bot.Key, err)
 			}
 		}

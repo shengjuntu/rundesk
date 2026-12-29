@@ -11,10 +11,10 @@ import (
 	"net/url"
 	"path/filepath"
 
-	kc "github.com/your-org/kun/sdk/client"
-	p "github.com/your-org/kun/sdk/protocol"
 	d "github.com/shengjuntu/rundesk/internal/debugapi"
 	"github.com/shengjuntu/rundesk/internal/redaction"
+	kc "github.com/your-org/kun/sdk/client"
+	p "github.com/your-org/kun/sdk/protocol"
 )
 
 // DebugService is read-only. HTTP authentication/ownership gates run before it.
@@ -43,7 +43,7 @@ func (s DebugService) Capabilities(sid string) (d.Capabilities, error) {
 	for _, kind := range d.Kinds {
 		v := d.Capability{Supported: true, Available: true}
 		switch kind {
-		case "overview", "events", "event", "runs", "steps", "step", "issues", "statistics", "llm_requests", "llm_request", "observations", "activity", "transcript":
+		case "overview", "events", "checkpoints", "event", "runs", "steps", "step", "issues", "statistics", "diagnosis", "llm_requests", "llm_request", "observations", "activity", "transcript", "artifacts":
 		case "run":
 			if backend != "kun" {
 				v.Reason = "host session overview only; no internal Codex state revision or snapshot"
@@ -75,7 +75,7 @@ func (s DebugService) Query(ctx context.Context, sid string, q d.Query) (d.Resul
 		return out, err
 	}
 	out.Backend = runtimeKind(session.RuntimeKind)
-	if d.Projection(q.Kind) || d.Observation(q.Kind) || d.Unified(q.Kind) || q.Kind == "transcript" {
+	if d.Projection(q.Kind) || d.Observation(q.Kind) || d.Unified(q.Kind) || q.Kind == "transcript" || q.Kind == "artifacts" {
 		page, e := s.manager.Store.DebugEvents(sid, 0, q.Through, 1)
 		if e != nil {
 			return out, failure(400, "invalid_debug_cursor", e.Error())
@@ -85,10 +85,13 @@ func (s DebugService) Query(ctx context.Context, sid string, q d.Query) (d.Resul
 			return out, e
 		}
 		defer reader.Close()
-		methods := map[string]string{"runs": "trace_list_runs", "steps": "trace_find_steps", "step": "trace_get_step", "issues": "trace_find_issues", "statistics": "trace_statistics", "llm_requests": "trace_list_llm_requests", "llm_request": "trace_read_llm_request"}
+		methods := map[string]string{"runs": "trace_list_runs", "steps": "trace_find_steps", "step": "trace_get_step", "issues": "trace_find_issues", "statistics": "trace_statistics", "diagnosis": "trace_diagnose", "llm_requests": "trace_list_llm_requests", "llm_request": "trace_read_llm_request"}
 		var value any
-		if q.Kind == "transcript" {
-			value, e = reader.Transcript(ctx, tracequery.TranscriptArgs{RunID: q.RunID, Offset: q.Offset, Limit: q.Limit})
+		if q.Kind == "artifacts" {
+			ws, _ := s.manager.Workspace(session.WorkspaceID)
+			value, e = reader.Artifacts(ctx, session.WorkspaceID, ws.Path, tracequery.Args{Type: q.Type, RunID: q.RunID, StepID: q.StepID, Query: q.Search, Offset: q.Offset, Limit: q.Limit})
+		} else if q.Kind == "transcript" {
+			value, e = reader.Transcript(ctx, tracequery.TranscriptArgs{Tail: q.Sort == "latest", Commands: q.Type == "command", StepID: q.StepID, RunID: q.RunID, Offset: q.Offset, Limit: q.Limit})
 		} else if d.Unified(q.Kind) {
 			value, e = reader.Unified(ctx, q.Kind, tracequery.UnifiedArgs{RunID: q.RunID, Source: q.Source, Kind: q.RecordKind, After: q.After, Offset: q.Offset, Limit: q.Limit})
 		} else {
@@ -122,6 +125,19 @@ func (s DebugService) Query(ctx context.Context, sid string, q d.Query) (d.Resul
 		return out, nil
 	}
 	switch q.Kind {
+	case "checkpoints":
+		limit := q.Limit
+		if limit == 0 {
+			limit = 25
+		}
+		page, e := s.manager.Store.Checkpoints(ctx, sid, q.After, q.Through, limit)
+		if e != nil {
+			return out, failure(400, "invalid_debug_cursor", e.Error())
+		}
+		out.Source = "host_journal"
+		out.Through = &page.Through
+		out.Data = page
+		return out, nil
 	case "events":
 		limit := q.Limit
 		if limit == 0 {
@@ -284,6 +300,9 @@ func (s *Server) debugRoutes(mux *http.ServeMux) {
 			return
 		}
 		v, e := service.Capabilities(r.PathValue("sid"))
+		if k := principal(r); e == nil && k != nil && !k.scope("files") {
+			v.Queries["artifacts"] = d.Capability{Supported: true, Available: false, Reason: "File access required"}
+		}
 		debugRespond(w, v, e)
 	})
 	mux.HandleFunc("GET /api/sessions/{sid}/debug/query", func(w http.ResponseWriter, r *http.Request) {
@@ -295,6 +314,10 @@ func (s *Server) debugRoutes(mux *http.ServeMux) {
 		q, e := d.Parse(values)
 		if e != nil {
 			respond(w, nil, failure(400, "invalid_debug_query", e.Error()))
+			return
+		}
+		if k := principal(r); q.Kind == "artifacts" && k != nil && !k.scope("files") {
+			respond(w, nil, forbidden())
 			return
 		}
 		v, e := service.Query(r.Context(), r.PathValue("sid"), q)

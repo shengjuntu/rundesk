@@ -38,7 +38,7 @@ func TestTranscriptHTTPReadBoundaryAndSnapshot(t *testing.T) {
 	if res.Code != 200 || strings.Contains(res.Body.String(), "future") {
 		t.Fatal("snapshot", res.Code, res.Body.String())
 	}
-	for _, query := range []string{"kind=transcript&source=host", "kind=transcript&after=0", "kind=transcript&limit=51"} {
+	for _, query := range []string{"kind=transcript&source=host", "kind=transcript&after=0", "kind=transcript&limit=51", "kind=transcript&type=other", "kind=transcript&stepId=step-2&offset=1"} {
 		if res := appRequest(h, "GET", root+"query?"+query, "", token, ""); res.Code != 400 {
 			t.Fatal(query, res.Code)
 		}
@@ -51,6 +51,24 @@ func TestTranscriptHTTPReadBoundaryAndSnapshot(t *testing.T) {
 	}
 	if res := appRequest(h, "GET", root+"capabilities", "", token, ""); res.Code != 200 || !strings.Contains(res.Body.String(), `"transcript":{"available":true,"supported":true}`) {
 		t.Fatal("capabilities", res.Code, res.Body.String())
+	}
+	m.Store.Add(s.ID, "in", "item/started", map[string]any{"runId": "r", "params": map[string]any{"turnId": "t", "item": map[string]any{"id": "cmd", "type": "commandExecution", "command": "echo hello"}}})
+	end, err := m.Store.Add(s.ID, "in", "item/completed", map[string]any{"runId": "r", "params": map[string]any{"turnId": "t", "item": map[string]any{"id": "cmd", "type": "commandExecution", "exitCode": 0, "aggregatedOutput": "hello"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmdURL := root + "query?kind=transcript&type=command"
+	res = appRequest(h, "GET", cmdURL, "", token, "")
+	if res.Code != 200 || json.Unmarshal(res.Body.Bytes(), &response) != nil || response.Data.Total != 1 || response.Data.Entries[0].Command == nil || response.Data.Entries[0].Command.Line != "echo hello" || response.Through != end.ID {
+		t.Fatal(res.Code, res.Body.String())
+	}
+	for _, suffix := range []string{"&through=0", fmt.Sprintf("&through=%d", first.ID)} {
+		if v := appRequest(h, "GET", cmdURL+suffix, "", token, ""); v.Code != 200 || strings.Contains(v.Body.String(), "echo hello") {
+			t.Fatal("command cutoff", v.Code)
+		}
+	}
+	if v := appRequest(h, "GET", cmdURL, "", foreign, ""); v.Code != 403 {
+		t.Fatal("foreign command", v.Code)
 	}
 	if len(m.handles) != 0 {
 		t.Fatal("query started runtime")

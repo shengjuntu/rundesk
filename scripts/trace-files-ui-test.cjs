@@ -1,0 +1,90 @@
+'use strict';
+const {chromium}=require(process.env.PLAYWRIGHT_PATH||'playwright');
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const demo=require('./trace-files-demo.cjs'),shots=process.env.UI_SCREENSHOT_DIR;
+(async()=>{
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,headless:true,args:['--no-sandbox']});
+ try{
+  const p=await browser.newPage({viewport:{width:1440,height:1040}}),errors=[];
+  p.setDefaultTimeout(5000);
+  p.on('pageerror',e=>errors.push(e.message));p.on('request',r=>errors.push('external request '+r.url()));
+  const get=sel=>p.locator(sel),visible=sel=>get(sel).first().waitFor(),read=sel=>get(sel).first().innerText();
+  const shot=async n=>{if(shots){fs.mkdirSync(shots,{recursive:true});await p.screenshot({path:path.join(shots,n+'.png')});}};
+  const tab=key=>get('.debug-workbench-tabs [data-panel="'+key+'"]').click();
+  const click=(sel,name)=>get(sel).getByRole('button',{name,exact:true}).click();
+  const pickRun=key=>get('.debug-scope select').selectOption(key);
+  const onStep=id=>p.waitForFunction(value=>document.querySelector('.rf-info')?.innerText.includes(value),id);
+  await p.setContent(demo());await visible('.rf-source');
+  assert.match(await read('.rf-summary'),/5 个路径/);assert.equal(await get('.rf-file').count(),5);
+  assert.match(await read('.rf-info'),/step-23/);assert.equal(await get('.rf-occurrence').count(),2);
+  assert.equal(await read('.rf-count-add'),'+6');assert.equal(await read('.rf-count-del'),'−2');
+  assert(!(await p.evaluate(()=>demoRequests.some(r=>r.url.includes('kind=event&')))));
+  await shot('files-merged');await click('.rf-toolbar','并排');await visible('.rf-code.split .rf-pair');await shot('files-split');
+  await click('.rf-toolbar','仅看变化');assert.equal(await get('.rf-code-line.same').count(),0);
+  await get('.rf-occurrence').first().click();await onStep('step-16');
+  await click('.rf-links','定位时间轴');await visible('.tl-detail h4');
+  assert.equal(await get('.tl-activity[aria-pressed=true]').getAttribute('data-activity-id'),'step-16');
+  await click('.tl-detail','查看文件变更');await onStep('step-16');
+  await click('.rf-links','检查步骤');await visible('.debug-step-detail h3');assert.match(await read('.debug-step-detail'),/step-16/);
+  await click('.debug-step-detail','查看文件变更');await onStep('step-16');
+  await get('.rf-links [data-event-id="17"]').click();await visible('.trace-raw-event pre');
+  assert.match(await read('.trace-raw-event'),/item\/completed/);
+  await get('.trace-entry[data-entry-id="step-23"] .trace-file-button').filter({hasText:'查看文件变更'}).click();await onStep('step-23');
+  await get('.rf-file').filter({hasText:'clock.test.js'}).click();await click('.rf-links','定位时间轴');
+  await click('.tl-detail','查看文件变更');assert.equal(await read('.rf-path'),'tests/clock.test.js');
+  await get('.rf-rail input').fill('web/legacy');await onStep('step-36');
+  assert.equal(await get('.rf-file').count(),1);assert.match(await read('.rf-detail .rf-warning'),/无法确认/);
+  await get('.rf-rail input').fill('absent');assert.equal(await get('.rf-code').count(),0);
+  await get('.rf-rail input').fill('');await click('.rf-filters','需关注');assert.equal(await get('.rf-file').count(),2);
+  await get('.rf-file').filter({hasText:'boundaries'}).click();await onStep('step-45');
+  assert.equal(await get('.rf-count-add').count(),0);
+  await click('.rf-detail','从来源补齐');await visible('.rf-count-add');assert.equal(await read('.rf-count-add'),'+320');
+  await click('.rf-pages','下一页');assert.match(await read('.rf-code'),/check\(319/);
+  const first=await p.evaluate(()=>demoRequests);
+  assert(first.every(r=>r.method==='GET'));
+  assert(first.filter(r=>/kind=(steps|step&|activity|observations|event&|transcript)/.test(r.url)).every(r=>r.url.includes('through=56')));
+  assert(first.filter(r=>/kind=event&/.test(r.url)).every(r=>!r.url.includes('runId=')));
+  await pickRun('check');await visible('.rf-summary .rf-empty');assert.equal(await get('.rf-source').count(),0);
+  await pickRun('');await visible('.rf-runs');await get('.rf-runs button').last().click();await onStep('step-23');
+  await p.evaluate(()=>{window.original=window.api;window.api=async(u,o)=>{
+    if(u.includes('kind=steps')&&u.includes('runId=check'))await new Promise(r=>window.release=r);
+    return original(u,o);
+  };});
+  await pickRun('check');await p.waitForFunction(()=>window.release);await pickRun('review');await onStep('step-23');
+  await p.evaluate(()=>window.release());await onStep('step-23');
+  await p.evaluate(()=>{window.api=async(u,o)=>{
+    const resp=await original(u,o);if(u.includes('kind=steps'))resp.data.snapshotThrough=99;return resp;
+  };});
+  await pickRun('check');await visible('.rf-notice .error');assert.equal(await get('.rf-source').count(),0);
+  await p.evaluate(()=>{window.api=original;example.steps.find(s=>s.id==='step-23').preview.changes[0].diff='+<img src=x onerror=alert(1)>';});
+  await pickRun('review');await onStep('step-23');assert.match(await read('.rf-code'),/<img/);assert.equal(await get('.rf-code img').count(),0);
+  await p.evaluate(()=>{example.meta.snapshotThrough=0;example.steps=[];});
+  await click('.debug-heading-actions','读取最新记录');await visible('.rf-summary .rf-empty');
+  assert(await p.evaluate(()=>demoRequests.some(r=>r.url.includes('kind=steps&')&&r.url.includes('through=0'))));
+  assert.deepEqual(await p.evaluate(()=>fixtureErrors),[]);
+  await click('.debug-heading-actions','Kun 示例');await onStep('step-30');
+  assert.equal(await get('.rf-file').count(),2);assert.match(await read('.rf-code'),/timeout/);
+  await get('.rf-occurrence').first().click();await onStep('step-20');assert.match(await read('.rf-toolbar'),/写入参数/);
+  await click('.rf-links','Kun #60');await visible('.kun-call-evidence');assert.match(await read('#kun-devtools'),/固定快照 #60/);
+  await tab('files');await click('.rf-links','定位时间轴');await visible('.tl-detail h4');
+  assert.equal(await get('.tl-activity[aria-pressed=true]').getAttribute('data-activity-id'),'step-20');
+  await click('.tl-detail','参数与结果');await click('.tl-preview','查看文件变更');await onStep('step-20');
+  await get('.rf-file').last().click();assert.match(await read('.rf-detail'),/无法确认/);
+  assert((await p.evaluate(()=>demoRequests)).every(r=>r.method==='GET'));assert.deepEqual(await p.evaluate(()=>fixtureErrors),[]);
+  await click('.debug-heading-actions','Codex 示例');await onStep('step-23');
+  for(const width of [1024,736,390,320]){
+   await p.setViewportSize({width,height:930});
+   await click('.rf-toolbar','合并');assert(await get('#debug-inspector').evaluate(n=>n.scrollWidth<=n.clientWidth+1),'width '+width);
+   if(width===390)await shot('files-mobile');
+   await click('.rf-toolbar','并排');assert(await get('#debug-inspector').evaluate(n=>n.scrollWidth<=n.clientWidth+1),'split width '+width);
+  }
+  await p.evaluate(()=>{
+   const row=example.steps[1];example.steps=Array.from({length:201},(_,i)=>({...row,id:'batch-'+i,preview:{changes:[{path:'x'+i,diff:'+one'}]}}));
+  });
+  await click('.debug-heading-actions','读取最新记录');await visible('.rf-notice .rf-flag');
+  assert.match(await read('.rf-notice'),/200 \/ 201/);
+  await click('.rf-notice','继续加载');await p.waitForFunction(()=>document.querySelector('.rf-summary')?.innerText.includes('201 个路径'));
+  assert.deepEqual(errors,[]);assert.deepEqual(await p.evaluate(()=>fixtureErrors),[]);
+  console.log('PASS file inspection: Codex, Kun, patch expansion, history, linked views, event boundaries, stale replies, explicit paging, mobile, read-only and offline.');
+ }finally{await browser.close();}
+})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -478,6 +478,9 @@ func (p *projection) ingest(id int64, at, method string, d map[string]any) {
 			s.ReportedDurationMS = &duration
 		}
 	}
+	if kind == "collabAgentToolCall" && (phase == "start" || phase == "end") {
+		s.Collaboration = append(s.Collaboration, agentObservation(id, phase, params, payload))
+	}
 	p.evidence(s, id, d)
 	p.payload(s, payload)
 }

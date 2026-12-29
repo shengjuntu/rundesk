@@ -50,7 +50,11 @@ func (s *Server) collaborationRoutes(mux *http.ServeMux) {
 		m.collabMu.Lock()
 		defer m.collabMu.Unlock()
 		v, e := m.collaborations()
-		respond(w, v, e)
+		views := make([]collaborationView, len(v))
+		for i := range v {
+			views[i] = m.collaborationView(v[i])
+		}
+		respond(w, views, e)
 	})
 	mux.HandleFunc("POST /api/collaborations", func(w http.ResponseWriter, r *http.Request) {
 		var in CollaborationInput
@@ -64,7 +68,7 @@ func (s *Server) collaborationRoutes(mux *http.ServeMux) {
 		m.collabMu.Lock()
 		defer m.collabMu.Unlock()
 		v, e := m.collaboration(r.PathValue("cid"))
-		respond(w, v, e)
+		respond(w, m.collaborationView(v), e)
 	})
 	mux.HandleFunc("POST /api/collaborations/{cid}/actions", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
@@ -388,4 +392,32 @@ func (s *Server) collaborationA2A(w http.ResponseWriter, r *http.Request) {
 		out.Artifacts = []json.RawMessage{b}
 	}
 	reply(out, 0, "")
+}
+
+// Join retained local timestamps only for reads. Avoid persisting queue data or
+// exposing task specs, inputs, session IDs or provider credentials to this view.
+type collaborationTiming struct {
+	Created    string `json:"created,omitempty"`
+	StartedAt  string `json:"startedAt,omitempty"`
+	FinishedAt string `json:"finishedAt,omitempty"`
+}
+type collaborationView struct {
+	Collaboration
+	TaskTimings map[string]collaborationTiming `json:"taskTimings,omitempty"`
+}
+
+func (m *Manager) collaborationView(c Collaboration) collaborationView {
+	view := collaborationView{Collaboration: c, TaskTimings: make(map[string]collaborationTiming)}
+	m.queueMu.Lock()
+	defer m.queueMu.Unlock()
+	for _, w := range c.Work {
+		a, ok := c.agent(w.Agent)
+		if !ok || a.Endpoint != "" || w.RemoteID != "" || w.ID == "" || w.TaskID != "collab-"+w.ID {
+			continue
+		}
+		if task, found := m.tasks[w.TaskID]; found && task.ID == w.TaskID {
+			view.TaskTimings[w.ID] = collaborationTiming{task.Created, task.StartedAt, task.FinishedAt}
+		}
+	}
+	return view
 }

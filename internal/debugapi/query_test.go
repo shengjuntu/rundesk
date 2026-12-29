@@ -65,3 +65,18 @@ func TestStepDurationSortSelectors(t *testing.T) {
 		}
 	}
 }
+
+func TestArtifactSelectors(t *testing.T) {
+	for _, query := range []string{"kind=artifacts&through=0&runId=r&limit=50", "kind=artifacts&type=path&query=outputs/a/test.csv", "kind=artifacts&stepId=step-11&offset=0"} {
+		values, _ := url.ParseQuery(query)
+		if _, err := Parse(values); err != nil {
+			t.Fatal(query, err)
+		}
+	}
+	for _, query := range []string{"kind=artifacts&type=path", "kind=artifacts&limit=51", "kind=artifacts&after=0", "kind=artifacts&sequence=1", "kind=artifacts&type=command", "kind=artifacts&through=0&through=1"} {
+		values, _ := url.ParseQuery(query)
+		if _, err := Parse(values); err == nil {
+			t.Fatal("accepted", query)
+		}
+	}
+}

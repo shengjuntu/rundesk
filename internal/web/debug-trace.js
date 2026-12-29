@@ -5,7 +5,7 @@ window.RunDeskDebug=(()=>{
  const signals={missing_start:'缺少开始记录',missing_end:'缺少结束记录',missing_identity:'缺少调用标识',ambiguous_pair:'多条记录无法唯一配对',run_unassigned:'未能确定所属运行',invalid_clock:'时间记录不完整或逆序',status_unknown:'状态未知'};
  const txt=v=>JSON.stringify(v,null,2);
  const duration=v=>typeof v==='number'&&Number.isFinite(v)&&v>=0?(v<1000?v+' ms':(v/1000).toFixed(3).replace(/\.?0+$/,'')+' s'):'未知';
- const timingType=value=>({commandExecution:'命令执行',mcpToolCall:'MCP 工具',dynamicToolCall:'动态工具',webSearch:'网页搜索',fileChange:'文件修改',agentMessage:'助手消息',reasoning:'推理',approval:'审批',modelCall:'模型调用',toolCall:'工具调用',toolReplay:'工具回放',mcpExchange:'MCP 交互'}[value]||value);
+ const timingType=value=>({commandExecution:'命令执行',mcpToolCall:'MCP 工具',dynamicToolCall:'动态工具',webSearch:'网页搜索',fileChange:'文件修改',collabAgentToolCall:'Agent 协作',agentMessage:'助手消息',reasoning:'推理',approval:'审批',modelCall:'模型调用',toolCall:'工具调用',toolReplay:'工具回放',mcpExchange:'MCP 交互'}[value]||value);
 
  let active=null;
  function open(session=state.session,selection={}){
@@ -21,34 +21,162 @@ window.RunDeskDebug=(()=>{
   const diagnosisQuestion=el('textarea',{rows:4,maxLength:4000,'aria-label':'诊断问题',placeholder:'例如：本轮使用了哪些工具？请求参数是什么？请引用来源事件分析失败原因。'}),diagnosisFeedback=el('p',{role:'status'});
   const diagnosisStart=button('创建诊断并发送问题',startDiagnosis);
   const experimentStart=button('创建离线实验基线',async()=>{if(capturing||through===null||!selectedRun)return;const e=epoch;capturing=true;syncDiagnosis();try{const branch=await api('/experiments',{method:'POST',body:{sessionId:sid,runId:selectedRun,through,title:[...(session.title||'Kun')+' · 离线基线'].slice(0,120).join('')}});if(alive(e)){d.close();RunDeskExperiments.open({sessionId:sid,branchId:branch.id});}else toast('离线基线已保存。');}finally{capturing=false;if(!closed)syncDiagnosis();}});
-  function syncDiagnosis(){diagnosisStart.disabled=creating||through===null||!selectedRun||!diagnosisQuestion.value.trim();experimentStart.disabled=capturing||through===null||!selectedRun;}
+  let evidenceDraft=null;
+  function syncDiagnosis(){
+   if(evidenceDraft&&(evidenceDraft.runId!==selectedRun||evidenceDraft.through!==through)){
+    diagnosisQuestion.value='';diagnosisFeedback.textContent='';evidenceDraft=null;
+   }
+   diagnosisStart.disabled=creating||through===null||!selectedRun||!diagnosisQuestion.value.trim();experimentStart.disabled=capturing||through===null||!selectedRun;}
   diagnosisQuestion.oninput=syncDiagnosis;
-  const runs=el('select',{'aria-label':'调试轮次'}),types=el('select',{'aria-label':'步骤类型'},...['','commandExecution','mcpToolCall','dynamicToolCall','webSearch','fileChange','agentMessage','reasoning','approval','modelCall','toolCall','toolReplay','mcpExchange'].map(v=>el('option',{value:v},v||'所有类型')));
+  const runs=el('select',{'aria-label':'调试轮次'}),types=el('select',{'aria-label':'步骤类型'},...['','commandExecution','mcpToolCall','dynamicToolCall','webSearch','fileChange','collabAgentToolCall','agentMessage','reasoning','approval','modelCall','toolCall','toolReplay','mcpExchange'].map(v=>el('option',{value:v},v||'所有类型')));
   const search=el('input',{type:'search',maxLength:1000,placeholder:'搜索已脱敏预览','aria-label':'搜索已脱敏预览'}),issues=el('input',{type:'checkbox'}),capabilities=el('details',{},el('summary',{},'记录来源与后端能力'));
   const pageLabel=el('span',{}),runPage=el('span',{});
   const timing=el('section',{class:'debug-timing-summary','aria-label':'步骤耗时汇总','aria-live':'polite'});
   const order=el('select',{'aria-label':'步骤排序'},el('option',{value:'recorded'},'记录顺序'),el('option',{value:'duration_desc'},'耗时从长到短'),el('option',{value:'duration_asc'},'耗时从短到长'));
 
-  const read=q=>api(base+'query?'+new URLSearchParams(q));
+  const read=(q,options)=>api(base+'query?'+new URLSearchParams(q),options);
+  let artifacts=null,terminal=null,timeline=null,agents=null,files=null,runRows=[],scopeRevision=0,kunMountVersion=0;
+  const diagnosisPanel=el('section',{'data-debug-panel':'diagnosis',class:'hidden'});
+  let diagnostic=null;
+  async function prepareQuestion(report,eventIds,title){
+   if(closed||report.runId!==selectedRun||report.snapshotThrough!==through)return;
+   live?.pause();
+   const ids=[...new Set(eventIds)];
+   evidenceDraft={runId:selectedRun,through,eventIds:ids};
+   const refs=ids.map(id=>'#'+id).join(', ');
+   diagnosisQuestion.value=title+' · '+refs+'\n'+rdText('请核对这些事件，区分已知事实、可能原因和证据缺口，给出验证步骤并引用事件编号。');
+   diagnosisFeedback.textContent=rdText('问题已准备，确认发送后才会创建独立诊断会话。');
+   syncDiagnosis();await switchPanel('analysis');
+   if(!closed&&panel==='analysis'&&evidenceDraft){diagnosisQuestion.focus();diagnosisQuestion.scrollIntoView({block:'center'});}
+  }
+  async function showDiagnosis(){
+   if(through===null||closed||!window.RunDeskTraceDiagnosis)return;
+   if(!diagnostic)diagnostic=window.RunDeskTraceDiagnosis.mount({...shared,host:diagnosisPanel,
+    ...(window.RunDeskTimeline?{openTimeline:(run,id)=>openRelated('timeline',run,id)}:{}),
+    ...(window.RunDeskTerminal?{openTerminal:id=>switchPanel('terminal',{stepId:id})}:{}),
+    openTransport,prepare:prepareQuestion});
+   if(!selectedRun&&runRows.length===1&&!runMore&&!runOffset)return pickRun(runRows[0].id);
+   return diagnostic.setScope(scope(),runRows);
+  }
+  const artifactPanel=el('section',{'data-debug-panel':'artifacts',class:'hidden'});
+  const terminalPanel=el('section',{'data-debug-panel':'terminal',class:'hidden'});
+  const agentPanel=el('section',{'data-debug-panel':'agents',class:'hidden'});
+  const filePanel=el('section',{'data-debug-panel':'files',class:'hidden'});
+  const timePanel=el('section',{'data-debug-panel':'timeline',class:'hidden'});
+  function discardKun(){
+   kunMountVersion++;kunSwitchTicket++;
+   kunView?.destroy();kunView=kunMountPending=null;kunPanel.replaceChildren();
+  }
+  async function pickRun(id){
+   if(through===null||closed)return;
+   if(id&&![...runs.options].some(o=>o.value===id))runs.append(el('option',{value:id},id));
+   runs.value=id;await apply();
+  }
+  async function openTransport(eventId){
+   const version=scopeRevision;
+   await switchPanel('http');
+   if(closed||version!==scopeRevision||panel!=='http')return;
+   const r=await read({kind:'llm_request',...scope(),eventId,section:'metadata'});
+   if(!closed&&version===scopeRevision&&panel==='http')await loadHTTPDetail({...r.data,eventId});
+  }
+  async function openRelated(name,runId,stepId){
+   if(!runId||!stepId||closed||through===null)return;
+   const before=epoch,from=panel,wanted=scopeRevision+(runId!==selectedRun?1:0);
+   if(runId!==selectedRun)await pickRun(runId);
+   if(!alive(before)||runId!==selectedRun||wanted!==scopeRevision||panel!==from)return;
+   await switchPanel(name,{stepId});
+  }
+  async function openEvidence(eventId){
+   const version=scopeRevision;
+   await switchPanel('trace');
+   if(!closed&&version===scopeRevision&&panel==='trace')await reader.inspectEvent(eventId);
+  }
+  async function openStep(stepId){
+   const version=scopeRevision;
+   await switchPanel('steps');
+   if(closed||version!==scopeRevision||panel!=='steps')return;
+   await loadDetail(stepId);
+   if(!closed&&version===scopeRevision&&panel==='steps')detail.scrollIntoView({block:'nearest'});
+  }
+  const shared={read,session,chooseRun:pickRun,openEvidence,openStep,
+    ...(session.runtimeKind==='kun'?{openKun:sequence=>switchPanel('kun',{sequence})}:{})};
+  async function showTimeline(stepId){
+   if(through===null||closed)return;
+   if(!timeline)timeline=window.RunDeskTimeline.mount({...shared,host:timePanel,openTransport,
+    ...(window.RunDeskTerminal?{openTerminal:id=>switchPanel('terminal',{stepId:id})}:{}),
+    ...(window.RunDeskTraceAgents?{openAgents:id=>switchPanel('agents',{stepId:id})}:{}),
+    ...(window.RunDeskTraceFiles?{openFiles:id=>switchPanel('files',{stepId:id})}:{})});
+   if(!selectedRun&&runRows.length===1&&!runMore&&!runOffset)return pickRun(runRows[0].id);
+   return timeline.setScope(scope(),runRows,stepId);
+  }
+  async function showArtifacts(extra={}){
+   if(through===null||closed||!window.RunDeskArtifacts)return;
+   if(!artifacts)artifacts=window.RunDeskArtifacts.mount({...shared,host:artifactPanel,
+    openTimeline:(runId,id)=>openRelated('timeline',runId,id),
+    openFiles:(runId,id)=>openRelated('files',runId,id),
+    openFlow:async id=>{
+     const version=scopeRevision;await switchPanel('trace');
+     if(!closed&&version===scopeRevision&&panel==='trace')return reader.locate(id);
+    }});
+   return artifacts.setScope(scope(),extra);
+  }
+  async function showTerminal(stepId,options={tail:live?.following()}){
+   if(through===null||closed||!window.RunDeskTerminal)return;
+   if(!terminal)terminal=window.RunDeskTerminal.mount({...shared,host:terminalPanel,
+    openTimeline:(runId,id)=>openRelated('timeline',runId,id),
+    openFlow:async id=>{
+     const version=scopeRevision;await switchPanel('trace');
+     if(!closed&&version===scopeRevision&&panel==='trace')return reader.locate(id);
+    }});
+   return terminal.setScope(scope(),stepId,options);
+  }
+  async function showAgents(stepId){
+   if(through===null||closed)return;
+   if(!agents)agents=window.RunDeskTraceAgents.mount({...shared,host:agentPanel,
+    openTimeline:id=>switchPanel('timeline',{stepId:id})});
+   if(!selectedRun&&runRows.length===1&&!runMore&&!runOffset)return pickRun(runRows[0].id);
+   return agents.setScope(scope(),runRows,stepId);
+  }
+  async function showFiles(stepId){
+   if(through===null||closed)return;
+   if(!files)files=window.RunDeskTraceFiles.mount({...shared,host:filePanel,
+    ...(window.RunDeskArtifacts?{openArtifacts:id=>switchPanel('artifacts',{stepId:id})}:{}),
+    openTimeline:id=>switchPanel('timeline',{stepId:id})});
+   if(!selectedRun&&runRows.length===1&&!runMore&&!runOffset)return pickRun(runRows[0].id);
+   return files.setScope(scope(),runRows,stepId);
+  }
   const alive=e=>!closed&&epoch===e;
   const scope=()=>({through,...(selectedRun?{runId:selectedRun}:{})});
   const args=()=>({...scope(),...(query?{query}:{}),...(type?{type}:{}),...(sort!=='recorded'?{sort}: {})});
   const reader=RunDeskTraceReader.mount({host:tracePanel,read,scope,session,
-   onSelectRun:async runId=>{selectedRun=runId;if(runId&&![...runs.options].some(v=>v.value===runId))runs.append(el('option',{value:runId},runId));runs.value=runId;await apply();},
-   onTransport:async eventId=>{const e=epoch;await switchPanel('http');if(alive(e)){const r=await read({kind:'llm_request',...scope(),eventId,section:'metadata'});if(alive(e))await loadHTTPDetail({...r.data,eventId});}},
+   onSelectRun:pickRun,
+   ...(window.RunDeskTerminal?{onTerminal:id=>switchPanel('terminal',{stepId:id})}:{}),
+   ...(window.RunDeskTraceAgents?{onAgents:(run,id)=>openRelated('agents',run,id)}:{}),
+   ...(window.RunDeskArtifacts?{onArtifacts:id=>switchPanel('artifacts',{stepId:id})}:{}),
+   ...(window.RunDeskTraceFiles?{onFiles:(run,id)=>openRelated('files',run,id)}:{}),
+   ...(window.RunDeskTimeline?{onTimeline:(run,id)=>openRelated('timeline',run,id)}:{}),
+   onTransport:openTransport,
    ...(session.runtimeKind==='kun'?{onKun:sequence=>switchPanel('kun',{sequence})}:{})});
   const prev=button('上一页',()=>{offset=Math.max(0,offset-20);return loadSteps();}),more=button('下一页',()=>{offset=next;return loadSteps();});
   const runsPrev=button('更早轮次',()=>{runOffset=Math.max(0,runOffset-50);return loadRuns();}),runsNext=button('更多轮次',()=>{runOffset=runNext;return loadRuns();});
   function clearDetail(){detailTicket++;eventTicket++;evidenceTicket++;detail.replaceChildren(el('p',{class:'help'},'选择步骤，查看参数、结果与全部来源事件。'));}
+  function renderRuns(r,requested){
+    const rows=r.data.runs;runRows=rows;runNext=r.data.nextOffset;runMore=r.data.hasMore;
+    runs.replaceChildren(el('option',{value:''},'全部轮次'),...rows.map(row=>el('option',{value:row.id},(row.question||row.id).slice(0,100)+' · '+(labels[row.status]||row.status))));
+    if(selectedRun&&!rows.some(row=>row.id===selectedRun))runs.append(el('option',{value:selectedRun},'已选轮次 · '+selectedRun));runs.value=selectedRun;
+    runPage.textContent=`轮次 ${r.data.total?requested+1:0}–${runNext} / ${r.data.total}`;
+    runsPrev.disabled=runOffset===0;runsNext.disabled=!runMore;
+  }
   async function loadRuns(){
    if(through===null)return;
    const e=epoch,requested=runOffset;runsPrev.disabled=runsNext.disabled=true;
    try{
     const r=await read({kind:'runs',through,offset:requested,limit:50});if(!alive(e)||requested!==runOffset)return;
-    const rows=r.data.runs;runNext=r.data.nextOffset;runMore=r.data.hasMore;
-    runs.replaceChildren(el('option',{value:''},'全部轮次'),...rows.map(row=>el('option',{value:row.id},(row.question||row.id).slice(0,100)+' · '+(labels[row.status]||row.status))));
-    if(selectedRun&&!rows.some(row=>row.id===selectedRun))runs.append(el('option',{value:selectedRun},'已选轮次 · '+selectedRun));runs.value=selectedRun;
-    runPage.textContent=`轮次 ${r.data.total?requested+1:0}–${runNext} / ${r.data.total}`;
+    renderRuns(r,requested);
+    if(panel==='diagnosis'&&diagnostic&&!selectedRun)await diagnostic.setScope(scope(),runRows);
+    if(panel==='timeline'&&timeline&&!selectedRun)await timeline.setScope(scope(),runRows);
+    if(panel==='agents'&&agents&&!selectedRun)await agents.setScope(scope(),runRows);
+    if(panel==='files'&&files&&!selectedRun)await files.setScope(scope(),runRows);
    }catch(err){if(alive(e))error.textContent=err.message;}
    finally{if(alive(e)&&requested===runOffset){runsPrev.disabled=runOffset===0;runsNext.disabled=!runMore;}}
   }
@@ -156,6 +284,13 @@ window.RunDeskDebug=(()=>{
      el('p',{class:'help'},s.previewTruncated?'预览已截断。读取完整结构会合并加载开始、结束及其他全部来源事件。':'完整参数与结果保存在来源事件中；预览仅供定位。'),
      el('details',{},el('summary',{},'请求 / 结果预览'),el('pre',{},txt(s.preview))),
      button('读取完整结构（所有来源事件）',()=>loadEvidence(s,e,ticket,evidence)),evidence,el('h4',{},'来源事件'),events,raw);
+    if(window.RunDeskArtifacts&&(s.type==='fileChange'||s.type==='toolCall'&&window.RunDeskTraceFiles?.fileTool(s.title)))
+     events.append(button(rdText('查看关联制品'),()=>switchPanel('artifacts',{stepId:s.id}),'art-from-step'));
+    if(window.RunDeskTimeline&&s.runId)events.append(button(rdText('定位时间轴'),()=>openRelated('timeline',s.runId,s.id)));
+    if(window.RunDeskTraceAgents&&s.runId&&s.type==='collabAgentToolCall')
+     events.append(button(rdText('查看协作'),()=>openRelated('agents',s.runId,s.id)));
+    if(window.RunDeskTraceFiles&&s.runId&&(s.type==='fileChange'||(s.type==='toolCall'&&window.RunDeskTraceFiles.fileTool(s.preview?.call?.function?.name||s.title))))
+     events.append(button(rdText('查看文件变更'),()=>openRelated('files',s.runId,s.id)));
     if(s.workerSequences?.length){events.append(el('p',{class:'help'},'Kun 序号：'+s.workerSequences.join(', ')+'；下方按钮使用宿主事件 ID。'));events.append(button('在 Kun 高级面板检查',()=>switchPanel('kun',{sequence:s.workerSequences[0]})));}
     if(s.evidenceTruncated)events.append(el('p',{class:'debug-signal'},'来源事件引用列表已截断，不能声称已获取此步骤的全部证据。'));
     for(const id of s.eventIds||[])events.append(button('事件 #'+id,()=>loadEvent(id,0,raw,e,ticket)));
@@ -316,7 +451,7 @@ window.RunDeskDebug=(()=>{
   }
   async function startDiagnosis(){
    if(creating||through===null||!selectedRun||!diagnosisQuestion.value.trim())return;
-   const e=epoch,question=diagnosisQuestion.value.trim(),frozen={sessionId:sid,runId:selectedRun,through};
+   const e=epoch,question=diagnosisQuestion.value.trim(),frozen={sessionId:sid,runId:selectedRun,through,...(evidenceDraft?{eventIds:evidenceDraft.eventIds}:{})};
    creating=true;syncDiagnosis();diagnosisFeedback.textContent='正在建立独立诊断会话…';let created;
    try{
     created=await api('/sessions',{method:'POST',body:{traceAnalysis:frozen}});
@@ -329,43 +464,144 @@ window.RunDeskDebug=(()=>{
    }finally{creating=false;if(!closed)syncDiagnosis();}
   }
   async function switchPanel(value,extra={}){
-   if(!['trace','steps','http','analysis','kun'].includes(value)||value==='kun'&&session.runtimeKind!=='kun')value='trace';panel=value;
-   for(const node of [tracePanel,stepsPanel,httpPanel,analysisPanel,kunPanel])node.classList.toggle('hidden',node.dataset.debugPanel!==panel);
+   if(!['trace','artifacts','terminal','timeline','agents','files','steps','http','diagnosis','analysis','kun'].includes(value)||value==='diagnosis'&&!window.RunDeskTraceDiagnosis||value==='artifacts'&&!window.RunDeskArtifacts||value==='terminal'&&!window.RunDeskTerminal||value==='kun'&&session.runtimeKind!=='kun'||value==='timeline'&&!window.RunDeskTimeline||value==='agents'&&!window.RunDeskTraceAgents||value==='files'&&!window.RunDeskTraceFiles)value='trace';
+   if(value==='kun'||extra.stepId||extra.eventId)live?.pause();
+   if(value!=='diagnosis')diagnostic?.reset();
+   if(value!=='timeline')timeline?.hide();
+   if(value!=='agents')agents?.hide();
+   kunView?.setActive(value==='kun');
+   panel=value;
+   for(const node of [tracePanel,terminalPanel,timePanel,agentPanel,filePanel,artifactPanel,stepsPanel,httpPanel,diagnosisPanel,analysisPanel,kunPanel])node.classList.toggle('hidden',node.dataset.debugPanel!==panel);
    for(const b of tabs.children){b.classList.toggle('selected',b.dataset.panel===panel);b.setAttribute('aria-current',b.dataset.panel===panel?'page':'false');}
    d.dataset.panel=panel;const ticket=++kunSwitchTicket;
-   if(panel==='trace')await reader.setScope(scope());
-   if(panel==='steps'||panel==='analysis')await loadSteps();
-   if(panel==='http')await loadHTTP();
+   if(panel==='trace')return reader.setScope(scope(),extra.snapshot||{tail:live?.following()});
+   if(panel==='artifacts')return showArtifacts(extra);
+   if(panel==='terminal')return showTerminal(extra.stepId,extra.snapshot);
+   if(panel==='timeline')return showTimeline(extra.stepId);
+   if(panel==='agents')return showAgents(extra.stepId);
+   if(panel==='files')return showFiles(extra.stepId);
+   if(panel==='diagnosis')return showDiagnosis();
+   if(panel==='steps'||panel==='analysis')return loadSteps();
+   if(panel==='http')return loadHTTP();
    if(panel==='kun'&&through!==null){
-    if(!kunView){if(!kunMountPending)kunMountPending=RunDeskKun.mount({host:kunPanel,session,scope:scope(),selection:extra});kunView=await kunMountPending;if(closed){kunView?.destroy();kunView=null;return;}}
-    if(ticket===kunSwitchTicket)await kunView.setScope({...scope(),...extra});
+    if(!kunView){
+     if(!kunMountPending){
+      const version=++kunMountVersion;
+      kunMountPending=window.RunDeskKun.mount({host:kunPanel,session,scope:scope(),selection:extra}).then(view=>{
+       if(closed||version!==kunMountVersion){view.destroy();return;}
+       kunView=view;kunView.setActive(panel==='kun');
+      }).catch(err=>{
+       if(!closed&&version===kunMountVersion){kunMountPending=null;kunPanel.replaceChildren(el('p',{class:'error',role:'alert'},err.message),button('重试',()=>switchPanel('kun',extra)));}
+      });
+     }
+     await kunMountPending;
+    }
+    if(!closed&&ticket===kunSwitchTicket&&kunView)await kunView.setScope({...scope(),sequence:extra.sequence});
    }
   }
+  const live=window.RunDeskTraceLive?.mount({dialog:d,session,read,getCursor:()=>through,move:moveCursor,selection});
+  function describe(){
+   d.dataset.through=through;d.dataset.runId=selectedRun;
+   info.textContent=live?(session.title||sid)+' · '+caps.backend:`${session.title||sid} · ${caps.backend} · 固定宿主历史 ≤ #${through}，新增记录需手动刷新。`;
+  }
+  // Prepare the expensive reading page while the old snapshot remains usable.
+  // Never publish a response captured under another filter, tab or session.
+  async function moveCursor(target,signal){
+   const version=scopeRevision,activePanel=panel,run=selectedRun,at=runOffset;
+   const dest=panel==='kun'&&live.following()?'trace':panel;
+   const command=dest==='terminal',limit=command?25:40;
+   const filters={through:target,...(run?{runId:run}:{})};
+   const request=(kind,more)=>read({kind,through:target,...more},{signal});
+   let [r,prepared]=await Promise.all([
+    request('runs',{offset:at,limit:50}),
+    command||dest==='trace'?request('transcript',{...filters,sort:'latest',limit,...(command?{type:'command'}:{})}):null
+   ]);
+   if(at&&at>=r.data.total&&!signal.aborted)r=await request('runs',{offset:0,limit:50});
+   if(signal.aborted||closed||version!==scopeRevision||activePanel!==panel||run!==selectedRun||at!==runOffset)return false;
+   if(!Array.isArray(r.data?.runs)||[r,prepared].some(x=>x&&(x.sessionId&&x.sessionId!==sid||x.through!=null&&x.through!==target))||
+     prepared&&(prepared.data?.snapshotThrough!==target||prepared.data.sessionId!==sid||!Array.isArray(prepared.data.entries)||
+      prepared.data.entries.length>limit||prepared.data.hasMore||prepared.data.nextOffset!==prepared.data.total||
+      prepared.data.offset+prepared.data.entries.length!==prepared.data.total||
+      prepared.data.entries.some(e=>run&&e.activity?.runId!==run||e.activity?.evidence?.some(v=>v.eventId>target))))
+     throw Error(rdText('快照与当前会话不一致。'));
+   epoch++;scopeRevision++;listTicket++;httpTicket++;httpDetailTicket++;
+   through=target;offset=0;httpOffset=0;error.textContent='';
+   list.replaceChildren();stats.textContent=analysisStats.textContent=pageLabel.textContent='';
+   timing.replaceChildren();httpList.replaceChildren();httpDetail.replaceChildren();httpStatus.textContent=httpPage.textContent='';
+   clearDetail();diagnostic?.reset();artifacts?.reset();timeline?.reset();files?.reset();agents?.reset();discardKun();
+   if(dest!=='terminal')terminal?.reset();
+   if(dest!=='trace')reader.setScope({through:null});
+   if(at&&at>=r.data.total)runOffset=0;
+   renderRuns(r,runOffset);
+   describe();syncDiagnosis();
+   const snapshot={tail:true,prepared,runs:r};
+   switchPanel(dest,{snapshot}).catch(err=>{if(through===target&&!closed)error.textContent=err.message;});
+   return true;
+  }
   async function refresh(keepOrigin=false){
-   const e=++epoch;through=null;offset=0;runOffset=0;httpOffset=0;listTicket++;httpTicket++;httpDetailTicket++;reader.setScope(scope());clearDetail();timing.replaceChildren(el('p',{role:'status'},'读取步骤耗时…'));error.textContent='';info.textContent='固定当前历史范围…';list.replaceChildren();stats.textContent='';latest.disabled=true;syncDiagnosis();
+   live?.reset(keepOrigin&&selection.through!=null);
+   delete d.dataset.through;
+   httpList.replaceChildren();httpDetail.replaceChildren();httpStatus.textContent=httpPage.textContent=analysisStats.textContent='';
+   runs.replaceChildren();runPage.textContent='';runsPrev.disabled=runsNext.disabled=true;
+   let point;
+   const e=++epoch;scopeRevision++;diagnostic?.reset();artifacts?.reset();terminal?.reset();timeline?.reset();files?.reset();agents?.reset();discardKun();runRows=[];through=null;offset=0;runOffset=0;httpOffset=0;listTicket++;httpTicket++;httpDetailTicket++;reader.setScope(scope());clearDetail();timing.replaceChildren(el('p',{role:'status'},'读取步骤耗时…'));error.textContent='';info.textContent='固定当前历史范围…';list.replaceChildren();stats.textContent='';latest.disabled=true;syncDiagnosis();
    try{
-    const values=await Promise.all([api(base+'capabilities'),read({kind:'events',limit:1,...(keepOrigin&&selection.through!=null?{through:selection.through}:{})}),readCaptureSettings()]);if(!alive(e))return;
-    caps=values[0];through=values[1].data.through;d.dataset.through=through;
-    info.textContent=`${session.title||sid} · ${caps.backend} · 固定宿主历史 ≤ #${through}，新增记录需手动刷新。`;
+    const values=await Promise.all([api(base+'capabilities'),read({kind:live?'checkpoints':'events',limit:1,...(keepOrigin&&selection.through!=null?{through:selection.through}:{})}),readCaptureSettings()]);if(!alive(e))return;
+    caps=values[0];through=values[1].data.through;point=values[1].data.events?.[0];describe();
     capabilities.replaceChildren(el('summary',{},'记录来源与后端能力'),el('p',{class:'help'},'轨迹与摘要共用后端结构化查询。未配对记录明确标记；HTTP 正文只有经过代理才可观测。历史缺失不会被推测成完整记录。'),el('pre',{},txt(caps.queries)));
     await loadRuns();
     if(!alive(e))return;
-    if(kunView)await kunView.setScope(scope());await switchPanel(panel);
-    if(keepOrigin&&selection.eventId&&alive(e)){await switchPanel('trace');await reader.inspectEvent(selection.eventId);}
+    await switchPanel(panel,keepOrigin?selection:{});
+    if(keepOrigin&&selection.eventId&&alive(e)){await switchPanel('trace');if(alive(e))await reader.inspectEvent(selection.eventId);}
    }catch(err){if(alive(e))error.textContent=err.message;}
-   finally{if(alive(e)){latest.disabled=false;syncDiagnosis();}}
+   finally{if(alive(e)){latest.disabled=false;syncDiagnosis();if(through!=null)live?.start(point);}}
   }
-  async function apply(){httpTicket++;httpDetailTicket++;selectedRun=runs.value;query=search.value.trim();type=types.value;sort=order.value;kind=issues.checked?'issues':'steps';offset=0;httpOffset=0;d.dataset.runId=selectedRun;syncDiagnosis();if(kunView)await kunView.setScope(scope());await reader.setScope(scope());if(panel==='steps'||panel==='analysis')await loadSteps();if(panel==='http')await loadHTTP();}
-  const latest=button(rdText('读取最新记录'),()=>refresh(false)),filter=button('查询',apply);
+  async function apply(){
+   const changed=selectedRun!==runs.value;
+   if(changed){
+    scopeRevision++;diagnostic?.reset();artifacts?.reset();terminal?.reset();timeline?.reset();files?.reset();agents?.reset();discardKun();
+    listTicket++;detailTicket++;eventTicket++;evidenceTicket++;
+   }
+   httpTicket++;httpDetailTicket++;selectedRun=runs.value;query=search.value.trim();type=types.value;sort=order.value;kind=issues.checked?'issues':'steps';offset=0;httpOffset=0;d.dataset.runId=selectedRun;syncDiagnosis();
+   if(panel==='artifacts')return showArtifacts();
+   if(panel==='terminal')return showTerminal();
+   if(panel==='timeline')return showTimeline();
+   if(panel==='agents')return showAgents();
+   if(panel==='files')return showFiles();
+   if(panel==='kun'&&changed)return switchPanel('kun');
+   if(panel==='trace')return reader.setScope(scope(),{tail:live?.following()});
+   if(panel==='diagnosis')return showDiagnosis();
+   if(panel==='steps'||panel==='analysis')return loadSteps();
+   if(panel==='http')return loadHTTP();
+  }
+  const latest=button(rdText('读取最新记录'),()=>live&&through!=null?live.latest():refresh(false)),filter=button('查询',apply);
   runs.onchange=apply;types.onchange=apply;issues.onchange=apply;order.onchange=apply;search.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();apply();}};
-  for(const [key,label]of Object.entries({trace:'会话轨迹',steps:'步骤与耗时',http:'LLM 请求 / 响应',analysis:'摘要与问答',...(session.runtimeKind==='kun'?{kun:'Kun 高级调试'}:{})})){const b=button(rdText(label),()=>switchPanel(key));b.dataset.panel=key;tabs.append(b);}
+  for(const [key,label]of Object.entries({trace:'会话轨迹',...(window.RunDeskTraceDiagnosis?{diagnosis:'智能诊断'}:{}),...(window.RunDeskTerminal?{terminal:'命令终端'}:{}),...(window.RunDeskTimeline?{timeline:'时间轴'}:{}),...(window.RunDeskTraceAgents?{agents:'协作轨迹'}:{}),...(window.RunDeskTraceFiles?{files:'文件变更'}:{}),...(window.RunDeskArtifacts?{artifacts:'制品追踪'}:{}),steps:'步骤与耗时',http:'LLM 请求 / 响应',analysis:'摘要与问答',...(session.runtimeKind==='kun'?{kun:'Kun 高级调试'}:{})})){const b=button(rdText(label),()=>switchPanel(key));b.dataset.panel=key;tabs.append(b);}
   stepsPanel.append(timing,el('div',{class:'debug-filters'},el('label',{},'类型',types),el('label',{},'排序',order),el('label',{},'预览搜索',search),el('label',{class:'debug-check'},issues,'仅需关注'),filter),stats,el('div',{class:'debug-columns'},el('section',{},list,el('div',{class:'debug-pages'},prev,pageLabel,more)),detail));
   httpPanel.append(captureSettings,captureState,el('p',{class:'help'},'直通观测保留原协议。Request 与 Response 来自旁路副本，凭据头会脱敏，正文保留实际字节；未采集、截断或丢失会明确标记。'),httpStatus,el('div',{class:'debug-columns'},el('section',{},httpList,el('div',{class:'debug-pages'},httpPrev,httpPage,httpMoreButton)),httpDetail));
   analysisPanel.append(el('h3',{},'当前范围摘要'),analysisStats,el('p',{class:'help'},'以上为结构化记录统计，沿用轨迹中的步骤筛选。模型分析会通过只读查询工具按需读取选定轮次的固定历史，并引用来源事件。'),el('section',{class:'debug-diagnosis'},el('h3',{},'询问这段轨迹'),el('p',{class:'help'},'请先选择一个轮次。创建独立诊断会话后使用系统维护配置；用量记入诊断会话。诊断结论和建议需要审核。'),diagnosisQuestion,diagnosisStart,diagnosisFeedback));
-  d.append(el('div',{class:'dialog-head'},el('h2',{},rdText('运行轨迹')),el('div',{class:'debug-heading-actions'},latest,button(rdText('返回对话'),()=>d.close(),'quiet'))),info,error,
-   el('div',{class:'debug-scope'},el('label',{},'轮次',runs)),el('div',{class:'debug-pages debug-run-pages'},runsPrev,runPage,runsNext),tabs,tracePanel,stepsPanel,httpPanel,analysisPanel,kunPanel,capabilities);
-  d.onclose=()=>{closed=true;epoch++;captureTicket++;reader.destroy();kunView?.destroy();if(active?.dialog===d)active=null;d.remove();if(location.hash==='#trace')history.replaceState(null,'',location.pathname+location.search+'#session/'+encodeURIComponent(sid));if(typeof scheduleRender==='function')scheduleRender();};
-  active={sid,dialog:d,close:()=>d.close(),select:async value=>{if(value.runId!==undefined){selectedRun=value.runId;if(selectedRun&&![...runs.options].some(v=>v.value===selectedRun))runs.append(el('option',{value:selectedRun},'已选轮次 · '+selectedRun));runs.value=selectedRun;await apply();}if(value.through!=null&&value.through!==through){selection=value;await refresh(true);}await switchPanel(value.eventId?'trace':value.panel||panel,value);if(value.eventId&&through!==null)await reader.inspectEvent(value.eventId);}};
+  d.append(el('div',{class:'dialog-head'},el('h2',{},rdText('运行轨迹')),el('div',{class:'debug-heading-actions'},latest,button(rdText('返回对话'),()=>d.close(),'quiet'))),info,live?.host||null,error,
+   el('div',{class:'debug-scope'},el('label',{},'轮次',runs)),el('div',{class:'debug-pages debug-run-pages'},runsPrev,runPage,runsNext),tabs,tracePanel,terminalPanel,timePanel,agentPanel,filePanel,artifactPanel,stepsPanel,httpPanel,diagnosisPanel,analysisPanel,kunPanel,capabilities);
+  // A native close event is queued. Tear down outgoing timers and the old
+  // dialog synchronously when switching sessions in the same event loop.
+  const teardown=()=>{if(closed)return;closed=true;live?.destroy();epoch++;captureTicket++;reader.destroy();diagnostic?.destroy();artifacts?.destroy();terminal?.destroy();timeline?.destroy();files?.destroy();agents?.destroy();discardKun();if(active?.dialog===d)active=null;d.remove();if(location.hash==='#trace')history.replaceState(null,'',location.pathname+location.search+'#session/'+encodeURIComponent(sid));if(typeof scheduleRender==='function')scheduleRender();};
+  d.onclose=teardown;
+  let navigation=0;
+  active={sid,dialog:d,notify:live?.notify,close:()=>{d.close();teardown();},select:async value=>{
+   const token=++navigation;
+   if(value.through!=null||value.eventId||value.stepId||value.sequence!=null)live?.pause();
+   if(value.through!=null){
+    // Pin before looking up the run so it can never briefly expose later events.
+    selection=value;
+    selectedRun=value.runId??selectedRun;
+    panel=value.eventId?'trace':value.panel||panel;
+    return refresh(true);
+   }
+   if(value.runId!==undefined)await pickRun(value.runId);
+   if(closed||token!==navigation)return;
+   await switchPanel(value.eventId?'trace':value.panel||panel,value);
+   if(value.eventId&&through!==null&&token===navigation&&!closed)await reader.inspectEvent(value.eventId);
+  }};
   document.body.append(d);d.showModal();syncDiagnosis();switchPanel(panel);refresh(true);return d;
  }
  function validSuggestion(p,origin){return !!origin&&p?.status==='suggestion_only'&&p.sessionId===origin.sessionId&&p.runId===origin.runId&&p.through===origin.through&&['inspect','steer','configuration'].includes(p.kind)&&typeof p.text==='string'&&typeof p.reason==='string'&&Array.isArray(p.evidenceIds)&&p.evidenceIds.length>0&&p.evidenceIds.length<=16&&p.evidenceIds.every(id=>Number.isSafeInteger(id)&&id>0&&id<=origin.through);}
@@ -376,5 +612,5 @@ window.RunDeskDebug=(()=>{
   if(p.kind==='steer'&&context.sessionId&&Number.isSafeInteger(context.eventId))node.append(button('审核与执行记录',()=>RunDeskDiagnosticReview.open(context,p)));
   else node.append(el('p',{class:'help'},'检查和配置建议请人工处理，未自动执行。'));
  }
- return {open,close:()=>active?.close(),isOpen:()=>!!active,sessionId:()=>active?.sid,validSuggestion,renderSuggestion};
+ return {open,notify:(sid,id)=>active?.notify?.(sid,id),close:()=>active?.close(),isOpen:()=>!!active,sessionId:()=>active?.sid,validSuggestion,renderSuggestion};
 })();

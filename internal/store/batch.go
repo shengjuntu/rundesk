@@ -57,3 +57,32 @@ func (s *Store) Delete(kind, id string) error {
 	_, e := s.db.Exec("DELETE FROM objects WHERE kind=? AND id=?", kind, id)
 	return e
 }
+
+// FreezeRunArtifacts commits the version manifest and its journal boundary
+// together. A failed transaction leaves the original baseline available for retry.
+func (s *Store) FreezeRunArtifacts(session, run string, record, manifest any) error {
+	data, err := json.Marshal(record)
+	if err != nil {
+		return err
+	}
+	event, err := json.Marshal(manifest)
+	if err != nil {
+		return err
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	result, err := tx.Exec("UPDATE objects SET data=? WHERE kind='library-run' AND id=? AND json_extract(data,'$.artifacts') IS NULL", data, run)
+	if err != nil {
+		return err
+	}
+	if count, err := result.RowsAffected(); err != nil || count != 1 {
+		return errors.New("artifact run is unavailable or already captured")
+	}
+	if _, err = tx.Exec("INSERT INTO events(session,time,direction,method,data) VALUES(?,?,'internal','artifact/manifest',?)", session, Now(), event); err != nil {
+		return err
+	}
+	return tx.Commit()
+}

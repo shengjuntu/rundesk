@@ -10,6 +10,18 @@ An **Agent Harness** is the runtime around a model: it manages context, the exec
 
 Persistent research bots can own a mission and follow-up questions across application sessions. [Bot setup and protocol](docs/BOTS.md)
 
+Open **Trace → Artifact history** to inspect [output versions and their sources](docs/TRACE.md#trace-artifacts). A step is verified only when a unique write in the same run matches the output path and content digest. An output can still appear without a patch. In `--demo` mode, send `制品追踪` to see both cases.
+
+Open **Trace → Conversation trace** to filter the [activity feed](docs/TRACE.md#activity-stream). Expand a group of consecutive successful calls to inspect each result. **Command terminal** shows saved Codex and Kun Bash output, exit codes and source events. It is read-only. In `--demo` mode, send `活动流` to try the full example.
+
+Open **Trace → Timeline** in a conversation to find slow calls, gaps and missing results. Inspect a span to reach the step, source events or the corresponding Kun snapshot. See the [timeline guide](docs/TRACE.md#trace-timeline).
+
+Open [Execution topology](docs/COLLABORATION.md#execution-topology) on the collaboration board to inspect critical paths, overlap and queue delays. Use [Thread topology](docs/TRACE.md#thread-topology) in a Codex session to inspect spawn relationships and jump to a wait call, including during playback.
+
+Open **Trace → Agent collaboration → Play back** to step through a Codex run. Each frame shows only the evidence available at that event. You can also replay saved scheduler states in the cross-session task tree. The separate collaboration page links work across sessions by recorded task IDs. See the [collaboration guide](docs/TRACE.md#trace-agents).
+
+Use **Trace → File changes** to follow edits by path, compare patches, and jump to the corresponding timeline activity or source event. See [file history](docs/TRACE.md#trace-files).
+
 ## Three missions
 
 ### 1. Debug agents being deployed in real applications
@@ -48,7 +60,11 @@ Administrators can use the [Skill center](docs/SKILL-CENTER.md) to search ClawHu
 
 ## Current source version
 
-**RunDesk 0.76.0 source · external Kun 0.17.0 · worker protocol 16**
+**RunDesk 0.86.0 source · external Kun 0.17.0 · worker protocol 16**
+
+Version 0.86.0 adds [trace diagnostics](docs/TRACE.md#trace-diagnosis). Choose a run under **Trace → Diagnostics** to inspect failure evidence, timing overlap and suggested checks. Reports use recorded events only. Preparing a follow-up does not send it. Generate an offline walkthrough with Go and Node.js using `node scripts/trace-diagnosis-demo.cjs > diagnosis.html`.
+
+Version 0.85.0 adds [live following and history](docs/TRACE.md#trace-live). Open a running session’s trace, pause to inspect evidence and resume to catch up. The history picker reconstructs the journal through a chosen host event. Generate an offline walkthrough with `node scripts/trace-files-demo.cjs --live > demo.html`.
 
 Version 0.75.1 fixes local Docker base references for BuildKit: verified content-named local tags are passed to `FROM`, while frozen records and cache identities keep the actual image IDs. Upgrade the host and retry failed builds; see [upgrading](docs/UPGRADING.md).
 
@@ -119,7 +135,7 @@ For Kun, build the independent Kun project, then pass its executable:
 ./bin/rundesk --data ./data --kun /absolute/path/to/kun/bin/kun
 ```
 
-This package builds RunDesk only. The lightweight SDK in `third_party/kun-sdk` allows the host to build without Kun engine sources. The `your-org` module paths are unpublished placeholders resolved locally by `go.mod`. Missing or incompatible Kun is reported explicitly.
+This package builds RunDesk only. The lightweight SDK in `third_party/kun-sdk` allows the host to build without Kun engine sources. The SDK’s `your-org` module path is an unpublished placeholder resolved locally by `go.mod`. Missing or incompatible Kun is reported explicitly.
 
 Kun uses a tool-capable Chat Completions service; Codex uses its native provider and authentication configuration. Daily execution uses Codex environments; Kun configurations serve maintenance and retained research APIs. Existing records retain their identity, while ordinary Kun conversations can no longer receive new daily turns. See [setup and deployment](docs/SETUP.md) for Windows, Docker, and optional Codex installation.
 

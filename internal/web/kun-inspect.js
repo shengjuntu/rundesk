@@ -5,7 +5,7 @@ function kunCallRows(events){
  for(const event of events){
   const p=event.data||{},d=p.data||{},type=event.method;
   let kind,id,first;
-  if(/^kun\/model\.(started|completed)$/.test(type)){kind="model";id=d.step;first=type.endsWith("started");}
+  if(/^kun\/model\.(started|completed)$/.test(type)){kind="model";id=[d.step,d.purpose||""];first=type.endsWith("started");}
   else if(/^kun\/tool\.(started|completed)$/.test(type)){kind="tool";id=[d.step,d.call?.id];first=type.endsWith("started");}
   else if(/^kun\/mcp\.(request|response)$/.test(type)){kind="mcp";id=[d.server,d.exchangeId];first=type.endsWith("request");}
   else continue;

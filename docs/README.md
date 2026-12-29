@@ -4,13 +4,19 @@
 
 RunDesk 的三个使命：为 Agent 落地提供调试工作台、连接领域应用与 Agent Harness、为 Harness 研究提供实验场。文档按完整任务组织；界面操作、对应契约与限制在同一专题查阅。
 
-当前源码：**RunDesk 0.76.0 / 独立 Kun 0.17.0 / worker 协议 16**。新安装先进入[初始化](SETUP.md#首次初始化)；日常会话与应用由 Codex 执行，Kun 用于[内部维护](MAINTENANCE.md)与只读轨迹问答。配方声明引用的共享内容来自 `recipes/common/`，导出时物化为普通文件；操作见[下载源与配方文件](BUILD-SOURCES.md)及[升级说明](UPGRADING.md)。
+运行中检查任务可先看[实时跟随、暂停与历史快照](TRACE.md#trace-live)，再看[复验步骤](VALIDATION.md)。
+
+当前源码：**RunDesk 0.86.0 / 独立 Kun 0.17.0 / worker 协议 16**。新安装先进入[初始化](SETUP.md#首次初始化)；日常会话与应用由 Codex 执行，Kun 用于[内部维护](MAINTENANCE.md)与只读轨迹问答。配方声明引用的共享内容来自 `recipes/common/`，导出时物化为普通文件；操作见[下载源与配方文件](BUILD-SOURCES.md)及[升级说明](UPGRADING.md)。
 
 ## 1. Agent 落地与调试 / Agent debugging
 
 | 任务 | 文档 |
 | --- | --- |
 | 阅读轮次、核对步骤耗时、查看证据与问答 | [轨迹阅读与分析](TRACE.md) |
+| 查交付文件、同名覆盖与来源步骤 | [制品追踪](TRACE.md#trace-artifacts) |
+| 查重复操作、命令输出和退出码 | [活动流与只读命令终端](TRACE.md#activity-stream) |
+| 查任务依赖、关键路径和最长等待 | [执行拓扑](COLLABORATION.md#execution-topology)、[线程拓扑](TRACE.md#thread-topology) |
+| 回放线程协作、跨会话委派与补查 | [协作轨迹](TRACE.md#trace-agents)、[协作页](COLLABORATION.md) |
 | 配置模型 HTTP 采集并理解传输证据 | [统一工作台与采集](UNIFIED_DEBUGGING.md)、[模型传输边界](MODEL-TRANSPORT-BOUNDARIES.md) |
 | 通过 API / MCP 查询共同观测证据 | [只读调试服务](DEBUG-SERVICE.md)、[观测模型](OBSERVATION-MODEL.md) |
 | 检查 Kun 内部状态、单步、断点与面板 | [Kun 调试手册](KUN-DEBUG.md) |

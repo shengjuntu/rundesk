@@ -10,6 +10,18 @@ RunDesk 让 Agent 的执行过程可观测，也让应用更容易使用 Agent�
 
 RunDesk 可为应用托管长期研究 Bot，保存使命、判断和复查议程。[使用与接入](docs/BOTS.md)
 
+在 **轨迹 → 制品追踪** 中查看[产物的版本和来源](docs/TRACE.md#trace-artifacts)。即使没有补丁也能查看保留的清单。同一轮中有唯一一条写入与路径、内容摘要都相符时，可以在制品和生成步骤之间跳转。在 `--demo` 模式发送“制品追踪”能看两种例子。
+
+在 **轨迹 → 会话轨迹** 筛选[活动流](docs/TRACE.md#activity-stream)。展开连续成功调用，可逐次查看结果。从任一命令打开 **命令终端**，核对输出、退出码和来源事件。终端只读。在 `--demo` 模式发送“活动流”可试用完整示例。
+
+在会话中打开 **轨迹 → 时间轴**，按轮次查找最慢调用、最长记录间隔和缺失的结束事件。点选区间可查看步骤与来源事件，Kun 会话还可直接打开对应快照。见[时间轴使用说明](docs/TRACE.md#trace-timeline)。
+
+在 **协作 → 协作轨迹 → 执行拓扑** 中点选任务，查看它要等谁、执行了多久、排队了多久。切到 **耗时分布**，按排队或执行时间排序。详见[关键路径与并行效率](docs/COLLABORATION.md#execution-topology)。会话内的[线程拓扑](docs/TRACE.md#thread-topology)支持从等待记录跳回原调用。
+
+在 **轨迹 → 协作轨迹** 中点 **动态回放**，按事件顺序复盘委派、等待和回报。选择一列后可从该事件单步前进或回退。跨会话任务可在 **协作** 页展开委派树并跳到本地任务的会话轨迹。详见[多 Agent 协作](docs/TRACE.md#trace-agents)。
+
+在 **轨迹 → 文件变更** 中按路径回看每次修改，对照补丁并定位时间轴、步骤与来源事件。详见[文件变更](docs/TRACE.md#trace-files)。
+
 ## 三个使命
 
 ### 1. 为企业 Agent 落地提供调试界面
@@ -46,7 +58,11 @@ RunDesk 通过 Kun 集成提供模块状态检查和执行循环策略选择。�
 
 ## 当前源码版本
 
-**RunDesk 0.76.0 · 外部 Kun 0.17.0 · worker 协议 16**
+**RunDesk 0.86.0 · 外部 Kun 0.17.0 · worker 协议 16**
+
+0.86.0 新增[智能诊断](docs/TRACE.md#trace-diagnosis)。打开“轨迹 → 智能诊断”，选择轮次，核对失败证据、重叠耗时和复验建议。查看报告不调用模型。“准备追问”只填写草稿，确认后才发送。可在安装 Go 和 Node.js 的环境中用 `node scripts/trace-diagnosis-demo.cjs > diagnosis.html` 生成离线演示。
+
+0.85.0 新增[实时跟随与历史快照](docs/TRACE.md#trace-live)。任务运行中打开“轨迹”即可跟踪进展。暂停后可核对证据、查看本会话新增条数，按事件编号回看，再回到实时。用 `node scripts/trace-files-demo.cjs --live > demo.html` 生成离线演示。
 
 0.75.1 修复 Docker 公共基础层把裸镜像 ID 传给 `FROM` 的问题：构建参数使用已核验的本地专用标签，冻结记录与缓存仍以实际镜像 ID 为准。升级宿主后可重新发起失败构建，见[升级说明](docs/UPGRADING.md)。
 
@@ -119,7 +135,7 @@ make build
 ./bin/rundesk --data ./data --kun /absolute/path/to/kun/bin/kun
 ```
 
-本包只构建 RunDesk。`third_party/kun-sdk` 是轻量 SDK，宿主构建无需 Kun 内核源码；`your-org` 模块路径为未发布占位，由 `go.mod` 本地替换解析。缺少或不兼容的 Kun 会明确报错。
+本包只构建 RunDesk。`third_party/kun-sdk` 是轻量 SDK，宿主构建无需 Kun 内核源码。SDK 的 `your-org` 模块路径为未发布占位，由 `go.mod` 本地替换解析。缺少或不兼容的 Kun 会明确报错。
 
 Kun 连接支持工具调用的 Chat Completions 服务；Codex 使用原生模型与认证配置。日常执行使用 Codex 环境，Kun 配置用于维护与保留的研究 API。已有记录保留原身份，普通 Kun 会话不再接收新的日常任务。Windows、Docker 和可选 Codex 安装见[启动与部署](docs/SETUP.md)。
 

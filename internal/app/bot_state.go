@@ -18,11 +18,12 @@ import (
 // are separate SQLite objects; replay does not load an unbounded observation log.
 type BotEvidence []map[string]any
 type BotSeed struct {
-	Judgment     string        `json:"judgment"`
-	Evidence     BotEvidence   `json:"evidence"`
-	NextQuestion string        `json:"nextQuestion"`
-	NextCheckAt  string        `json:"nextCheckAt"`
-	Agenda       []BotQuestion `json:"agenda,omitempty"`
+	Judgment        string        `json:"judgment"`
+	Evidence        BotEvidence   `json:"evidence"`
+	NextQuestion    string        `json:"nextQuestion"`
+	NextCheckAt     string        `json:"nextCheckAt"`
+	Agenda          []BotQuestion `json:"agenda,omitempty"`
+	WaitForEvidence bool          `json:"waitForEvidence,omitempty"`
 }
 type BotConfigInput struct {
 	Mission   string   `json:"mission"`
@@ -54,27 +55,31 @@ type BotStepInput struct {
 	RequestID string `json:"requestId,omitempty"`
 }
 type BotQuestion struct {
-	Question string `json:"question"`
-	DueAt    string `json:"dueAt,omitempty"`
-	Priority int    `json:"priority,omitempty"`
+	Question string    `json:"question"`
+	DueAt    string    `json:"dueAt,omitempty"`
+	Priority int       `json:"priority,omitempty"`
+	Watch    *BotWatch `json:"watch,omitempty"`
 }
 type BotAgendaItem struct {
 	BotQuestion
-	ID                 string `json:"id"`
-	RetryAt            string `json:"retryAt,omitempty"`
-	WaitingForCoverage bool   `json:"waitingForCoverage,omitempty"`
+	ID                   string          `json:"id"`
+	RetryAt              string          `json:"retryAt,omitempty"`
+	WaitingForCoverage   bool            `json:"waitingForCoverage,omitempty"`
+	LastCheck            *BotSourceCheck `json:"lastCheck,omitempty"`
+	PendingInvestigation bool            `json:"pendingInvestigation,omitempty"`
 }
 type BotResultInput struct {
-	Epoch        int64         `json:"epoch"`
-	ActionID     string        `json:"actionId"`
-	Changed      bool          `json:"changed"`
-	Judgment     string        `json:"judgment"`
-	Evidence     BotEvidence   `json:"evidence"`
-	NextQuestion string        `json:"nextQuestion,omitempty"`
-	NextCheckAt  string        `json:"nextCheckAt,omitempty"`
-	Questions    []BotQuestion `json:"questions,omitempty"`
-	Coverage     *BotCoverage  `json:"coverage,omitempty"`
-	Error        string        `json:"error,omitempty"`
+	Epoch        int64           `json:"epoch"`
+	ActionID     string          `json:"actionId"`
+	Changed      bool            `json:"changed"`
+	Judgment     string          `json:"judgment"`
+	Evidence     BotEvidence     `json:"evidence"`
+	NextQuestion string          `json:"nextQuestion,omitempty"`
+	NextCheckAt  string          `json:"nextCheckAt,omitempty"`
+	Questions    []BotQuestion   `json:"questions,omitempty"`
+	Coverage     *BotCoverage    `json:"coverage,omitempty"`
+	Error        string          `json:"error,omitempty"`
+	Check        *BotSourceCheck `json:"check,omitempty"`
 }
 type BotFeedbackInput struct {
 	Epoch     int64  `json:"epoch"`
@@ -93,18 +98,24 @@ type BotAction struct {
 	BasisIDs          []string         `json:"basisIds,omitempty"`
 	Policy            string           `json:"policy"`
 	CoverageUncertain bool             `json:"coverageUncertain,omitempty"`
+	ObservationCount  int              `json:"observationCount,omitempty"`
+	Watch             *BotWatch        `json:"watch,omitempty"`
+	DueAt             string           `json:"dueAt,omitempty"`
+	Check             *BotSourceCheck  `json:"check,omitempty"`
 }
 type BotRecord struct {
-	Epoch        int64    `json:"epoch"`
-	EvidenceRefs []string `json:"evidenceRefs,omitempty"`
-	ActionID     string   `json:"actionId"`
-	Kind         string   `json:"kind"`
-	Question     string   `json:"question"`
-	At           string   `json:"at"`
-	Changed      bool     `json:"changed"`
-	Notify       bool     `json:"notify"`
-	Judgment     string   `json:"judgment,omitempty"`
-	Error        string   `json:"error,omitempty"`
+	Epoch        int64           `json:"epoch"`
+	EvidenceRefs []string        `json:"evidenceRefs,omitempty"`
+	Watch        *BotWatch       `json:"watch,omitempty"`
+	Check        *BotSourceCheck `json:"check,omitempty"`
+	ActionID     string          `json:"actionId"`
+	Kind         string          `json:"kind"`
+	Question     string          `json:"question"`
+	At           string          `json:"at"`
+	Changed      bool            `json:"changed"`
+	Notify       bool            `json:"notify"`
+	Judgment     string          `json:"judgment,omitempty"`
+	Error        string          `json:"error,omitempty"`
 }
 type BotView struct {
 	AppID        string          `json:"appId"`
@@ -127,11 +138,12 @@ type BotView struct {
 }
 type storedBot struct {
 	BotView
-	Generation string
-	Serial     uint64
-	Initial    bool
-	Read, Tail uint64
-	Failures   int
+	Generation  string
+	Serial      uint64
+	Initial     bool
+	EventDriven bool
+	Read, Tail  uint64
+	Failures    int
 }
 
 var botKeyPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,159}$`)
@@ -236,6 +248,8 @@ func (m *Manager) ConfigureBot(appID, key string, in BotConfigInput) (BotView, e
 			fresh.History = []BotRecord{}
 		}
 		if seed := in.Seed; seed != nil {
+			fresh.Initial = !seed.WaitForEvidence
+			fresh.EventDriven = seed.WaitForEvidence
 			if !botBounded(seed.Judgment, 4000) {
 				return BotView{}, botBad("历史判断过长")
 			}
@@ -404,7 +418,12 @@ func (m *Manager) ObserveBot(appID, key string, in BotObserveInput) (BotView, er
 		if fp == "" {
 			fp = botHash([]string{v.Title, v.Summary, v.Ref})
 		}
-		content := botHash([]string{b.Generation, fp})
+		contentKey := []string{b.Generation, fp}
+		if b.EventDriven && v.Ref != "" {
+			// Independent events may cite the same source material.
+			contentKey = append(contentKey, v.Kind, v.Ref)
+		}
+		content := botHash(contentKey)
 		if contents[content] {
 			continue
 		}

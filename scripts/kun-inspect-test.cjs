@@ -24,6 +24,15 @@ const records=[
  event(8,'b','mcp.request',{server:'one',exchangeId:1,method:'tools/list'}),
  event(9,'a','mcp.request',{server:'two',exchangeId:1,method:'tools/list'}),
 ];
+const paired=context.kunCallRows([
+ event(10,'a','model.started',{step:4,purpose:'plan'}),
+ event(11,'a','model.started',{step:4,purpose:'act'}),
+ event(12,'a','model.completed',{step:4,purpose:'act'}),
+ event(13,'a','model.completed',{step:4,purpose:'plan'})
+]);
+assert.equal(paired.length,2,'plan and act share a step number but are different calls');
+assert.equal(paired[0].end.data.sequence,13);
+assert.equal(paired[1].end.data.sequence,12);
 const rows=context.kunCallRows(records);
 assert.equal(rows.length,7,'run/step/server collisions were incorrectly merged');
 assert.equal(rows[0].start.data.sequence,1);assert.equal(rows[0].end.data.sequence,3);

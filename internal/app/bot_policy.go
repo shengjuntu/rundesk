@@ -12,6 +12,9 @@ func botAddQuestion(b *storedBot, q BotQuestion) error {
 	if q.Question == "" || !botBounded(q.Question, 1000) || q.Priority < 0 || q.Priority > 10 {
 		return botBad("议程问题或优先级无效")
 	}
+	if err := botValidateWatch(q); err != nil {
+		return err
+	}
 	if q.DueAt != "" {
 		at, e := botMoment(q.DueAt)
 		if e != nil {
@@ -19,18 +22,38 @@ func botAddQuestion(b *storedBot, q BotQuestion) error {
 		}
 		q.DueAt = at.Format(time.RFC3339Nano)
 	}
-	id := botHash(strings.Join(strings.Fields(strings.ToLower(q.Question)), " "))
+	normalized := strings.Join(strings.Fields(strings.ToLower(q.Question)), " ")
+	plainID := botHash(normalized)
+	id := plainID
+	if q.Watch != nil {
+		watch := *q.Watch
+		q.Watch = &watch
+		id = botHash([]string{normalized, q.Watch.Source, q.Watch.Condition})
+	}
 	item := BotAgendaItem{BotQuestion: q, ID: id}
 	for i, old := range b.Agenda {
-		if old.ID == id {
-			if q.DueAt == "" {
-				item.DueAt = old.DueAt
-				item.RetryAt = old.RetryAt
-				item.WaitingForCoverage = old.WaitingForCoverage
-			}
-			b.Agenda[i] = item
+		// A legacy suggestion can repeat a watched question. Keep the
+		// source-specific schedule and its checkpoint in that case.
+		if old.Watch != nil && q.Watch == nil && strings.Join(strings.Fields(strings.ToLower(old.Question)), " ") == normalized {
 			return nil
 		}
+		if old.ID != id && !(q.Watch != nil && old.Watch == nil && old.ID == plainID) {
+			continue
+		}
+		if q.DueAt == "" {
+			item.DueAt = old.DueAt
+			item.RetryAt = old.RetryAt
+			item.WaitingForCoverage = old.WaitingForCoverage
+		}
+		if old.Watch != nil && item.Watch != nil {
+			item.LastCheck = old.LastCheck
+			item.PendingInvestigation = old.PendingInvestigation
+			if old.LastCheck != nil || item.Watch.Baseline == "" {
+				item.Watch.Baseline = old.Watch.Baseline
+			}
+		}
+		b.Agenda[i] = item
+		return nil
 	}
 	if len(b.Agenda) >= 100 {
 		return botBad("开放议程已达 100 项，请先合并或处理已有问题")
@@ -64,13 +87,20 @@ func NextBotDue(v BotView, now time.Time) bool {
 	return v.Enabled && v.Action == nil && v.LastDecision != "blocked" && (v.BlockedUntil == "" || botDue(v.BlockedUntil, now)) && botEligibleItem(v, now) != nil
 }
 
+func newBotAction(b *storedBot, now time.Time) *BotAction {
+	return &BotAction{ID: store.ID(), Epoch: b.Epoch, Question: b.Mission, Kind: "investigate", Materials: []BotObservation{}, Policy: "rules-v1", CreatedAt: now.UTC().Format(time.RFC3339Nano)}
+}
+
 func (m *Manager) planBotAction(b *storedBot, manual bool, now time.Time) (*BotAction, error) {
 	if !manual && (b.LastDecision == "blocked" || (b.BlockedUntil != "" && !botDue(b.BlockedUntil, now))) {
 		return nil, nil
 	}
-	a := &BotAction{ID: store.ID(), Epoch: b.Epoch, Question: b.Mission, Kind: "investigate", Materials: []BotObservation{}, Policy: "rules-v1", CreatedAt: now.UTC().Format(time.RFC3339Nano)}
+	a := newBotAction(b, now)
 	due := botEligibleItem(b.BotView, now)
 	switch {
+	case due != nil && due.Watch != nil:
+		botPlanSourceAction(a, *due)
+		return a, nil
 	case manual:
 		a.Reason = "manual"
 	case due != nil:
@@ -96,12 +126,10 @@ func (m *Manager) planBotAction(b *storedBot, manual bool, now time.Time) (*BotA
 	default:
 		return nil, nil
 	}
-	for n := b.Read + 1; n <= b.Tail && len(a.Materials) < 16; n++ {
-		var v BotObservation
-		if e := m.Store.Get("bot.inbox", b.inboxID(n), &v); e != nil {
-			return nil, e
+	if !b.EventDriven || a.Reason == "evidence" {
+		if err := m.botAssignObservations(b, a); err != nil {
+			return nil, err
 		}
-		a.Materials = append(a.Materials, v)
 	}
 	if a.Reason == "evidence" && len(b.Agenda) > 0 {
 		// An unscheduled question can be reconsidered on new material. Due
@@ -118,6 +146,37 @@ func (m *Manager) planBotAction(b *storedBot, manual bool, now time.Time) (*BotA
 		}
 	}
 	return a, nil
+}
+
+// Earlier clients consume bounded inbox pages. Event-driven missions assign
+// one event at a time. Consecutive snapshots for the same event may be folded
+// into its newest material. The durable count acknowledges exactly that prefix.
+func (m *Manager) botAssignObservations(b *storedBot, a *BotAction) error {
+	for n := b.Read + 1; n <= b.Tail && n-b.Read <= 16; n++ {
+		var item BotObservation
+		if err := m.Store.Get("bot.inbox", b.inboxID(n), &item); err != nil {
+			return err
+		}
+		if !b.EventDriven {
+			a.Materials = append(a.Materials, item)
+			continue
+		}
+		if len(a.Materials) == 0 {
+			a.Materials = append(a.Materials, item)
+		} else {
+			current := a.Materials[0]
+			if current.Ref == "" || current.Ref != item.Ref || current.Kind != item.Kind {
+				break
+			}
+			currentAt, firstErr := botMoment(current.ObservedAt)
+			itemAt, nextErr := botMoment(item.ObservedAt)
+			if firstErr != nil || nextErr != nil || !itemAt.Before(currentAt) {
+				a.Materials[0] = item
+			}
+		}
+		a.ObservationCount++
+	}
+	return nil
 }
 
 func (m *Manager) StepBot(appID, key string, in BotStepInput) (BotView, error) {
@@ -217,7 +276,12 @@ func botFinishAgenda(b *storedBot, a BotAction, in BotResultInput, now time.Time
 		if item.ID != a.AgendaID {
 			continue
 		}
-		if a.Kind == "observe" {
+		if a.Watch != nil {
+			// A standing watch keeps its updated baseline after investigation.
+			b.Agenda[i].PendingInvestigation = false
+			b.Agenda[i].DueAt = now.Add(24 * time.Hour).UTC().Format(time.RFC3339Nano)
+			b.Agenda[i].RetryAt = ""
+		} else if a.Kind == "observe" {
 			due, _ := botMoment(item.DueAt)
 			through, _ := botMoment(b.Coverage.Through)
 			if b.Coverage.Status != "complete" || through.Before(due) {
@@ -272,6 +336,9 @@ func (m *Manager) resultBotAt(appID, key string, in BotResultInput, now time.Tim
 		return BotView{}, botConflict("行动已结束或被替换")
 	}
 	a := *b.Action
+	if err := botValidateSourceResult(a, in, now); err != nil {
+		return BotView{}, err
+	}
 	started, _ := botMoment(a.CreatedAt)
 	dates := []string{in.NextCheckAt}
 	for _, q := range in.Questions {
@@ -313,12 +380,20 @@ func (m *Manager) resultBotAt(appID, key string, in BotResultInput, now time.Tim
 		// Set the fallback cooldown after merging any suggestions, including
 		// a repeated suggestion naming the same still-unconfirmed question.
 		unconfirmed := a.CoverageUncertain && !in.Changed
-		if !unconfirmed {
+		if in.Check != nil {
+			if e := botAdvanceSourceCheck(&b, a, in.Check, now); e != nil {
+				return BotView{}, e
+			}
+		} else if !unconfirmed {
 			botFinishAgenda(&b, a, in, now)
 		}
 		if a.Kind == "investigate" {
 			b.Initial = false
-			b.Read += uint64(len(a.Materials))
+			if a.ObservationCount > 0 {
+				b.Read += uint64(a.ObservationCount)
+			} else if a.Watch == nil {
+				b.Read += uint64(len(a.Materials))
+			}
 			if in.Changed {
 				b.Judgment, b.Evidence = strings.TrimSpace(in.Judgment), in.Evidence
 				b.Notify = !b.Quiet && b.Judgment != oldJudgment
@@ -341,7 +416,10 @@ func (m *Manager) resultBotAt(appID, key string, in BotResultInput, now time.Tim
 			botFinishAgenda(&b, a, in, now)
 		}
 	}
-	record := BotRecord{Epoch: b.Epoch, ActionID: a.ID, Kind: a.Kind, At: now.Format(time.RFC3339Nano), Question: a.Question, Changed: in.Changed, Notify: b.Notify, Judgment: in.Judgment, Error: in.Error}
+	record := BotRecord{Epoch: b.Epoch, ActionID: a.ID, Kind: a.Kind, At: now.Format(time.RFC3339Nano), Question: a.Question, Changed: in.Changed, Notify: b.Notify, Judgment: in.Judgment, Error: in.Error, Watch: a.Watch, Check: in.Check}
+	if in.Check != nil && in.Check.EvidenceRef != "" {
+		record.EvidenceRefs = []string{in.Check.EvidenceRef}
+	}
 	for _, row := range in.Evidence {
 		for _, key := range []string{"source_id", "sourceId", "ref", "evidenceRef", "url"} {
 			if ref, _ := row[key].(string); ref != "" && botBounded(ref, 3000) {

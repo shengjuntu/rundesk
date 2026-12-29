@@ -69,6 +69,29 @@ func TestCollaborationAutomaticDelegationAndRecovery(t *testing.T) {
 	if c.Work[1].TaskID == "" || c.Work[1].Result == "" {
 		t.Fatal("no actual queued execution/result")
 	}
+	// Read both public representations. The remote leader has no queue
+	// interval. The dispatched local worker must have both boundaries.
+	h := NewHandler(m, "admin-test", true)
+	for _, path := range []string{"/api/v1/collaborations", "/api/v1/collaborations/" + c.ID} {
+		r := request(h, "GET", path, "", "admin-test", "")
+		var v collaborationView
+		if r.Code != 200 {
+			t.Fatalf("%s returned %d", path, r.Code)
+		}
+		if path == "/api/v1/collaborations" {
+			var rows []collaborationView
+			if err := json.Unmarshal(r.Body.Bytes(), &rows); err != nil || len(rows) != 1 {
+				t.Fatalf("list: %v", err)
+			}
+			v = rows[0]
+		} else if err := json.Unmarshal(r.Body.Bytes(), &v); err != nil {
+			t.Fatal(err)
+		}
+		mark := v.TaskTimings[c.Work[1].ID]
+		if v.ID != c.ID || len(v.Dependencies) != 3 || len(v.TaskTimings) != 1 || mark.StartedAt == "" || mark.FinishedAt == "" {
+			t.Fatalf("incomplete topology in %s: %v %v", path, v.Dependencies, v.TaskTimings)
+		}
+	}
 	// Replaying the durable handoff must not create another execution.
 	a, _ := c.agent("worker")
 	before := len(m.Tasks())
@@ -288,5 +311,13 @@ func TestCollaborationP2PReturnsToRequester(t *testing.T) {
 	}
 	if len(c.Work) != 3 || c.Work[2].Agent != "a" || !c.Work[0].Returned || !strings.Contains(c.Work[2].Prompt, "evidence") {
 		t.Fatalf("missing P2P reply %+v", c.Work)
+	}
+	c.ID = "trace-return"
+	if err := m.saveCollaboration(&c); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := m.collaboration(c.ID)
+	if err != nil || len(saved.Work) != 3 || saved.Continuations[saved.Work[2].ID] != "parent" || saved.Work[2].Parent != saved.Work[0].Parent {
+		t.Fatalf("lost P2P evidence or changed scheduling parent: %+v %v", saved, err)
 	}
 }

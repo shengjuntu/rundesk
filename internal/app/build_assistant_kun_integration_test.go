@@ -16,8 +16,8 @@ import (
 	"testing"
 	"time"
 
-	p "github.com/your-org/kun/sdk/protocol"
 	"github.com/shengjuntu/rundesk/internal/store"
+	p "github.com/your-org/kun/sdk/protocol"
 )
 
 // Decode the actual result as it travels through MCP text blocks and the
@@ -187,7 +187,7 @@ func TestBuildAssistantRealKunRepairPackImportBuildAndEvidence(t *testing.T) {
 				recipeRevision = int(revision)
 			}
 			tool = "build_plan_record"
-			args = map[string]any{"requestId":"222222222222222222222222", "goal":"Repair packaging", "hypothesis":"Broken Dockerfile dependency", "preserve":[]string{"Original smoke contract"}, "checks":[]string{"Build, offline and smoke pass"}}
+			args = map[string]any{"requestId": "222222222222222222222222", "goal": "Repair packaging", "hypothesis": "Broken Dockerfile dependency", "preserve": []string{"Original smoke contract"}, "checks": []string{"Build, offline and smoke pass"}}
 		case 8:
 			tool = "build_start"
 			args = map[string]any{"recipeId": recipeID, "recipeRevision": recipeRevision, "requestId": "222222222222222222222222"}
@@ -324,7 +324,7 @@ func TestBuildAssistantRealKunRepairPackImportBuildAndEvidence(t *testing.T) {
 		toolSet[name] = present
 	}
 	modelMu.Unlock()
-	if err != nil || session.Status != "completed" || modelProblem != "" || finalStage != 15 {
+	if err != nil || session.Status != "completed" || modelProblem != "" || finalStage != 16 {
 		events, _ := m.Store.Events(run.SessionID, 0, 1000)
 		t.Fatalf("real worker integration failed: session=%+v stage=%d problem=%s err=%v events=%s", session, finalStage, modelProblem, err, p.JSON(events))
 	}

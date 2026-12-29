@@ -36,29 +36,30 @@ type Run struct {
 	EventIDs     []int64 `json:"eventIds"`
 }
 type Step struct {
-	contentFingerprint string         // Exact text identity for display-only input echo suppression.
-	ID                 string         `json:"id"`
-	RunID              string         `json:"runId"`
-	Type               string         `json:"type"`
-	Title              string         `json:"title"`
-	Status             string         `json:"status"`
-	Start              string         `json:"start,omitempty"`
-	End                string         `json:"end,omitempty"`
-	DurationMS         *int64         `json:"durationMs,omitempty"`
-	Point              bool           `json:"point"`
-	EventIDs           []int64        `json:"eventIds"`
-	Payload            map[string]any `json:"preview"`
-	PreviewOnly        bool           `json:"previewOnly"`
-	Clock              string         `json:"clock"`
-	Association        string         `json:"association"`
-	StartObserved      bool           `json:"startObserved"`
-	EndObserved        bool           `json:"endObserved"`
-	Missing            []string       `json:"missing"`
-	Issues             []string       `json:"issues"`
-	PreviewTruncated   bool           `json:"previewTruncated"`
-	EvidenceTruncated  bool           `json:"evidenceTruncated"`
-	WorkerSequences    []int64        `json:"workerSequences,omitempty"`
-	ReportedDurationMS *int64         `json:"reportedDurationMs,omitempty"`
+	Collaboration      []AgentObservation `json:"collaboration,omitempty"`
+	contentFingerprint string             // Exact text identity for display-only input echo suppression.
+	ID                 string             `json:"id"`
+	RunID              string             `json:"runId"`
+	Type               string             `json:"type"`
+	Title              string             `json:"title"`
+	Status             string             `json:"status"`
+	Start              string             `json:"start,omitempty"`
+	End                string             `json:"end,omitempty"`
+	DurationMS         *int64             `json:"durationMs,omitempty"`
+	Point              bool               `json:"point"`
+	EventIDs           []int64            `json:"eventIds"`
+	Payload            map[string]any     `json:"preview"`
+	PreviewOnly        bool               `json:"previewOnly"`
+	Clock              string             `json:"clock"`
+	Association        string             `json:"association"`
+	StartObserved      bool               `json:"startObserved"`
+	EndObserved        bool               `json:"endObserved"`
+	Missing            []string           `json:"missing"`
+	Issues             []string           `json:"issues"`
+	PreviewTruncated   bool               `json:"previewTruncated"`
+	EvidenceTruncated  bool               `json:"evidenceTruncated"`
+	WorkerSequences    []int64            `json:"workerSequences,omitempty"`
+	ReportedDurationMS *int64             `json:"reportedDurationMs,omitempty"`
 }
 type Args struct {
 	Sort         string         `json:"sort,omitempty"`
@@ -254,6 +255,9 @@ func (r *Reader) CallContext(ctx context.Context, name string, a Args) (any, err
 		if !exists {
 			return nil, errors.New("run is outside source snapshot")
 		}
+	}
+	if name == "trace_diagnose" {
+		return r.diagnose(ctx, a.RunID)
 	}
 	if name == "trace_propose" {
 		return r.propose(ctx, a.RunID, a.Proposal)

@@ -8,7 +8,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
   const page=await browser.newPage({viewport:{width:1440,height:1000}});page.on('pageerror',e=>errors.push(e.message));
   await page.route('http://rundesk.test/**',route=>route.fulfill({contentType:'text/html',body:'<!doctype html><html><body><button id="trace-button">轨迹</button><textarea id="prompt"></textarea></body></html>'}));
   await page.goto('http://rundesk.test/');
-  for(const file of ['style.css','kun.css','debug-trace.css','trace-reader.css'])await page.addStyleTag({content:fs.readFileSync(path.join(root,'internal/web',file),'utf8')});
+  for(const file of ['style.css','kun.css','debug-trace.css','trace-reader.css','trace-timeline.css','trace-files.css'])await page.addStyleTag({content:fs.readFileSync(path.join(root,'internal/web',file),'utf8')});
   // Optional local fixture font when a headless image has no CJK system fonts.
   // Fonts are data URLs, never fetched from the network or shipped with RunDesk.
   if(process.env.UI_CJK_FONT_DIR){const fontRoot=path.resolve(process.env.UI_CJK_FONT_DIR);let css=fs.readFileSync(path.join(fontRoot,'400.css'),'utf8').replace(/,\s*url\([^)]+\.woff\)\s*format\('woff'\)/g,'');css=css.replace(/url\((\.\/files\/[^)]+\.woff2)\)/g,(_,file)=>'url(data:font/woff2;base64,'+fs.readFileSync(path.join(fontRoot,file)).toString('base64')+')');await page.addStyleTag({content:css+'\nbody{font-family:"Noto Sans SC",Arial,sans-serif}button,input,select,textarea{font-family:inherit}pre,code{font-family:ui-monospace,"Noto Sans SC",monospace}'});}
@@ -65,7 +65,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
     throw Error('Unexpected fixture request '+url);
    };
   });
-  for(const file of ['kun-inspect.js','kun-panels.js','kun-debug.js','kun.js','trace-reader.js','debug-trace.js','trace.js'])await page.addScriptTag({content:fs.readFileSync(path.join(root,'internal/web',file),'utf8')});
+  for(const file of ['kun-inspect.js','kun-panels.js','kun-debug.js','kun.js','trace-reader.js','trace-timeline.js','trace-files.js','debug-trace.js','trace.js'])await page.addScriptTag({content:fs.readFileSync(path.join(root,'internal/web',file),'utf8')});
   await page.locator('#trace-button').click();const d=page.locator('#debug-inspector');await d.locator('.trace-entry').first().waitFor();
   assert((await d.locator('.trace-content').innerText()).includes('这是一段简洁的会话轨迹。'));
   assert.equal(await d.locator('[data-entry-id="tool-1"] details').evaluate(n=>n.open),false,'ordinary tools should start folded');

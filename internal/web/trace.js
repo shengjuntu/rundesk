@@ -6,7 +6,7 @@ window.RunDeskTraceUI={
  close:()=>RunDeskDebug.close(),
  isOpen:()=>RunDeskDebug.isOpen(),
  syncComposer:()=>{},
- updateLive:()=>{}, // A fixed history advances only through the explicit refresh action.
+ updateLive:()=>RunDeskDebug.notify?.(state.session?.id,state.cursor),
  openOrigin:async origin=>{await selectSession(origin.sessionId);return RunDeskDebug.open(state.session,{runId:origin.runId,through:origin.through});},
  sessionChanged:()=>{if(RunDeskDebug.isOpen()&&RunDeskDebug.sessionId()!==state.session?.id)RunDeskDebug.close();if(location.hash==="#trace"&&state.session)RunDeskTraceUI.open();}
 };

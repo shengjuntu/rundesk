@@ -35,11 +35,10 @@ func TestKunDebugReadScopesAndControlProjection(t *testing.T) {
 	}
 	handler := NewHandler(m, "admin-debug-01234567890123456789", true)
 	response := appRequest(handler, "POST", "/api/v1/sessions", string(p.JSON(map[string]string{"workspaceId": workspace.ID})), runner, "debug-session-001")
-	if response.Code != 200 {
+	if response.Code != http.StatusConflict || !strings.Contains(response.Body.String(), "kun_maintenance_only") {
 		t.Fatal(response.Code, response.Body.String())
 	}
-	var session Session
-	json.Unmarshal(response.Body.Bytes(), &session)
+	session := retainedKunApplication(t, m, workspace.ID, i.ID, application.AppID)
 	if _, err = m.Start(session.ID, Input{Text: "answer once"}); err != nil {
 		t.Fatal(err)
 	}

@@ -1556,20 +1556,31 @@ for method,path,summary,body,response in [
 # App-owned standing missions; domain receipts belong to the bot and its epoch.
 bot_epoch = {'type':'integer','minimum':1}
 bot_evidence = arr(obj(extra=True))
-bot_question = {'question':st(), 'dueAt':st(format='date-time'), 'priority':dict(integer, minimum=0, maximum=10)}
+bot_question = {'watch':ref('BotWatch'), 'question':st(minLength=1, maxLength=1000), 'dueAt':st(format='date-time'), 'priority':dict(integer, minimum=0, maximum=10)}
 bot_seed = {'judgment':st(), 'evidence':bot_evidence, 'nextQuestion':st(), 'nextCheckAt':st(format='date-time')}
 schemas.update({
- 'BotConfigInput':obj({'mission':st(minLength=1,maxLength=2000), 'enabled':bool_, 'epoch':bot_epoch, 'seed':obj(bot_seed)}, ['mission','epoch','enabled']),
+ 'BotWatch':obj({'source':st(minLength=1,maxLength=2048), 'condition':st(minLength=1,maxLength=1000), 'baseline':st(maxLength=512)}, ['source','condition']),
+ 'BotSourceCheck':obj({'source':st(minLength=1,maxLength=2048), 'outcome':st(enum=['changed','no_change','unavailable']), 'checkedAt':st(format='date-time'), 'through':st(format='date-time'), 'evidenceRef':st(maxLength=3000), 'baseline':st(maxLength=512), 'detail':st(maxLength=1000)}, ['source','outcome','checkedAt']),
+ 'BotQuestion':obj(bot_question,['question']),
+ 'BotConfigInput':obj({'mission':st(minLength=1,maxLength=2000), 'enabled':bool_, 'epoch':bot_epoch, 'adoptSeed':bool_, 'seed':obj({**bot_seed, 'agenda':arr(ref('BotQuestion')), 'waitForEvidence':bool_})}, ['mission','epoch','enabled']),
  'BotObservation':obj({k:st() for k in ('id','kind','title','summary','ref','fingerprint','observedAt')}, ['id']),
  'BotCoverage':obj({'status':st(enum=['complete','partial','unknown']), 'through':st()}, ['status']),
  'BotObserveInput':obj({'epoch':bot_epoch, 'items':arr(ref('BotObservation')), 'coverage':ref('BotCoverage')}, ['epoch','items']),
  'BotStepInput':obj({'epoch':bot_epoch, 'requestId':st(description='手动检查的稳定编号；普通轮询省略。')}, ['epoch']),
- 'BotResultInput':obj({'epoch':bot_epoch, 'actionId':st(), 'changed':bool_, **bot_seed, 'questions':arr(obj(bot_question,['question'])), 'coverage':ref('BotCoverage'), 'error':st()}, ['epoch','actionId']),
+ 'BotResultInput':obj({'epoch':bot_epoch, 'actionId':st(), 'changed':bool_, **bot_seed, 'questions':arr(ref('BotQuestion')), 'check':ref('BotSourceCheck'), 'coverage':ref('BotCoverage'), 'error':st()}, ['epoch','actionId']),
  'BotFeedbackInput':obj({'epoch':bot_epoch, 'requestId':st(), 'kind':st(enum=['quieter','normal'])}, ['epoch','requestId','kind']),
- 'BotAction':obj({'id':st(), 'epoch':bot_epoch, 'kind':st(enum=['observe','investigate']), 'reason':st(), 'question':st(), 'agendaId':st(), 'materials':arr(ref('BotObservation')), 'createdAt':st(format='date-time'), 'basisIds':arr(st()), 'policy':st(), 'coverageUncertain':bool_}, ['id','epoch','kind','reason','question','materials','createdAt','policy']),
- 'BotRecord':obj({'epoch':bot_epoch, 'evidenceRefs':arr(st()), 'actionId':st(), 'kind':st(), 'question':st(), 'at':st(format='date-time'), 'changed':bool_, 'notify':bool_, 'judgment':st(), 'error':st()}, ['epoch','actionId','kind','question','at','changed','notify']),
- 'BotView':obj({'appId':st(), 'key':st(), 'mission':st(), 'epoch':bot_epoch, 'enabled':bool_, 'judgment':st(), 'evidence':bot_evidence, 'agenda':arr(obj({'id':st(), 'retryAt':st(), 'waitingForCoverage':bool_, **bot_question}, ['id','question'])), 'coverage':ref('BotCoverage'), 'action':{'anyOf':[ref('BotAction'),{'type':'null'}]}, 'lastDecision':st(), 'lastError':st(), 'notify':bool_, 'quiet':bool_, 'blockedUntil':st(), 'updatedAt':st(), 'history':arr(ref('BotRecord'))}, ['appId','key','mission','epoch','enabled','judgment','evidence','agenda','coverage','action','lastDecision','notify','quiet','updatedAt','history'])
+ 'BotAction':obj({'id':st(), 'epoch':bot_epoch, 'kind':st(enum=['observe','investigate']), 'reason':st(), 'question':st(), 'agendaId':st(), 'materials':arr(ref('BotObservation')), 'createdAt':st(format='date-time'), 'basisIds':arr(st()), 'policy':st(), 'coverageUncertain':bool_, 'observationCount':dict(integer, minimum=1, maximum=16, description='事件驱动行动覆盖的连续观察数；相同事件修订只交付最新材料。'), 'watch':ref('BotWatch'), 'dueAt':st(format='date-time'), 'check':ref('BotSourceCheck')}, ['id','epoch','kind','reason','question','materials','createdAt','policy']),
+ 'BotRecord':obj({'epoch':bot_epoch, 'watch':ref('BotWatch'), 'check':ref('BotSourceCheck'), 'evidenceRefs':arr(st()), 'actionId':st(), 'kind':st(), 'question':st(), 'at':st(format='date-time'), 'changed':bool_, 'notify':bool_, 'judgment':st(), 'error':st()}, ['epoch','actionId','kind','question','at','changed','notify']),
+ 'BotView':obj({'appId':st(), 'key':st(), 'mission':st(), 'epoch':bot_epoch, 'enabled':bool_, 'judgment':st(), 'evidence':bot_evidence, 'agenda':arr(obj({'id':st(), 'retryAt':st(), 'waitingForCoverage':bool_, 'lastCheck':ref('BotSourceCheck'), 'pendingInvestigation':bool_, **bot_question}, ['id','question'])), 'coverage':ref('BotCoverage'), 'action':{'anyOf':[ref('BotAction'),{'type':'null'}]}, 'lastDecision':st(), 'lastError':st(), 'notify':bool_, 'quiet':bool_, 'blockedUntil':st(), 'updatedAt':st(), 'history':arr(ref('BotRecord'))}, ['appId','key','mission','epoch','enabled','judgment','evidence','agenda','coverage','action','lastDecision','notify','quiet','updatedAt','history'])
 })
+schemas['BotQuestion']['dependentRequired']={'watch':['dueAt']}
+schemas['BotWatch']['description']='应用定义的来源和核查条件。baseline 是适配器为此来源和条件保存的比较基准。'
+schemas['BotSourceCheck']['description']='只用于指定来源的 observe。source 必须匹配行动。checkedAt 记录本次核查时间。through 不晚于 checkedAt。no_change 的 through 须达到行动 dueAt。unavailable 可附有据可查的首次基准。'
+schemas['BotSourceCheck']['allOf']=[
+ {'if':{'properties':{'outcome':{'enum':['changed','no_change']}}},'then':{'required':['evidenceRef'],'properties':{'evidenceRef':{'minLength':1}}}},
+ {'if':{'properties':{'outcome':{'const':'no_change'}}},'then':{'required':['through']}},
+ {'if':{'properties':{'outcome':{'const':'unavailable'}}},'then':{'not':{'required':['through']},'dependentRequired':{'baseline':['evidenceRef']}}},
+]
 bot_collection = '/applications/{appId}/bots'
 bot_base = bot_collection + '/{key}'
 for method,path,summary,body in [

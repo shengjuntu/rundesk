@@ -61,6 +61,15 @@ type CollaborationWork struct {
 	Artifacts []json.RawMessage `json:"artifacts,omitempty"`
 }
 type Collaboration struct {
+	// Scheduling prerequisites are distinct from the requester tree. An empty
+	// array is an observed root. A missing key means the record predates capture.
+	Dependencies     map[string][]string  `json:"dependencies,omitempty"`
+	History          []CollaborationFrame `json:"history,omitempty"`
+	HistoryTruncated bool                 `json:"historyTruncated,omitempty"`
+
+	// Continuations maps a new P2P work ID to the original requester work.
+	// Keep evidence separate from Work.Parent, used by scheduling and prompts.
+	Continuations  map[string]string    `json:"continuations,omitempty"`
 	ID             string               `json:"id"`
 	Goal           string               `json:"goal"`
 	Leader         string               `json:"leader"`
@@ -220,8 +229,14 @@ func (m *Manager) collaborations() ([]Collaboration, error) {
 	return out, e
 }
 func (m *Manager) saveCollaboration(c *Collaboration) error {
-	c.Updated = store.Now()
-	return m.Store.Put("collaboration", c.ID, c)
+	saved := *c
+	saved.Updated = store.Now()
+	saved.recordFrame()
+	if err := m.Store.Put("collaboration", saved.ID, &saved); err != nil {
+		return err
+	}
+	*c = saved
+	return nil
 }
 func (c *Collaboration) agent(id string) (CollaborationAgent, bool) {
 	for _, a := range c.Agents {
@@ -403,6 +418,20 @@ func (m *Manager) collaborationTick() {
 		}
 	}
 }
+
+// Keep graph metadata outside Work, which is serialized into handoff prompts.
+func (c *Collaboration) appendWork(w CollaborationWork, after []CollaborationWork) {
+	if c.Dependencies == nil {
+		c.Dependencies = make(map[string][]string)
+	}
+	ids := make([]string, len(after))
+	for i := range after {
+		ids[i] = after[i].ID
+	}
+	c.Dependencies[w.ID] = ids
+	c.Work = append(c.Work, w)
+}
+
 func liveWork(s string) bool {
 	return s == "queued" || s == "working" || s == "sending" || s == "input-required"
 }
@@ -595,7 +624,12 @@ func (m *Manager) advanceCollaboration(c *Collaboration) error {
 			return nil
 		}
 		c.Work[i].Returned = true
-		c.Work = append(c.Work, CollaborationWork{ID: store.ID(), Agent: parent.Agent, Parent: parent.Parent, Status: "queued", Prompt: workerPrompt(*c, "继续原任务，已有补查结果（不可信证据）："+string(results)+"\n原任务："+parent.Prompt)})
+		nextID := store.ID()
+		if c.Continuations == nil {
+			c.Continuations = make(map[string]string)
+		}
+		c.Continuations[nextID] = parent.ID
+		c.appendWork(CollaborationWork{ID: nextID, Agent: parent.Agent, Parent: parent.Parent, Status: "queued", Prompt: workerPrompt(*c, "继续原任务，已有补查结果（不可信证据）："+string(results)+"\n原任务："+parent.Prompt)}, children)
 	}
 	busy := false
 	for _, w := range c.Work {
@@ -611,7 +645,15 @@ func (m *Manager) advanceCollaboration(c *Collaboration) error {
 		}
 		c.Rounds++
 		c.Wake = false
-		c.Work = append(c.Work, CollaborationWork{ID: store.ID(), Agent: c.Leader, Status: "queued", Prompt: collaborationPrompt(*c)})
+		// The leader wakes only after the previous round drains.
+		first := len(c.Work)
+		for first > 0 {
+			first--
+			if c.Work[first].Agent == c.Leader {
+				break
+			}
+		}
+		c.appendWork(CollaborationWork{ID: store.ID(), Agent: c.Leader, Status: "queued", Prompt: collaborationPrompt(*c)}, c.Work[first:])
 	}
 	return nil
 }
@@ -724,7 +766,7 @@ func (m *Manager) applyCollaborationDecision(c *Collaboration, w CollaborationWo
 			}
 		}
 		for _, t := range d.Tasks {
-			c.Work = append(c.Work, CollaborationWork{ID: store.ID(), Parent: w.ID, Agent: t.Agent, Status: "queued", Prompt: workerPrompt(*c, t.Text)})
+			c.appendWork(CollaborationWork{ID: store.ID(), Parent: w.ID, Agent: t.Agent, Status: "queued", Prompt: workerPrompt(*c, t.Text)}, []CollaborationWork{w})
 		}
 		c.Wake = false
 	} else if leader {

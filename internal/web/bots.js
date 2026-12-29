@@ -11,7 +11,8 @@ window.RunDeskBots = (() => {
     observe: "采集观察", investigate: "调查", initial: "首次检查", manual: "手动请求",
     evidence: "新证据", due: "议程到期", complete: "已覆盖", partial: "部分覆盖",
     unknown: "覆盖范围未知", wait: "等待下一次检查", paused: "已暂停",
-    retry: "等待重试", blocked: "等待人工处理"
+    retry: "等待重试", blocked: "等待人工处理", source_changed: "指定来源有变化",
+    changed: "发现匹配条目变化", no_change: "本次未见变化", unavailable: "未取得可比材料"
   };
   const label = value => rdText(labels[value] || value || "—");
   const formatTime = value => value ? new Date(value).toLocaleString() : "";
@@ -32,6 +33,27 @@ window.RunDeskBots = (() => {
       }
     } catch {}
     return el("span", {}, text || null, text && ref ? " · " : null, link || ref || (text ? null : "—"));
+  }
+  function watchSummary(watch) {
+    if (!watch) return null;
+    return el("div", {}, rdText("核查来源"), " · ", evidence({ref: watch.source}),
+      " · ", rdText("核查条件"), " · ", watch.condition);
+  }
+  function checkSummary(check) {
+    if (!check) return null;
+    const outcome = check.outcome === "unavailable" && check.baseline
+      ? rdText("已建立基线，待下次比对") : label(check.outcome);
+    return el("div", {}, outcome, " · ", formatTime(check.checkedAt),
+      check.through ? " · " + rdText("覆盖至") + " " + formatTime(check.through) : null,
+      check.detail ? " · " + check.detail : null,
+      check.evidenceRef ? [" · ", evidence({ref: check.evidenceRef})] : null);
+  }
+  function agendaItem(item) {
+    const next = item.retryAt || item.dueAt;
+    const schedule = next ? " · " + rdText("下次复查") + " " + formatTime(next) : "";
+    return el("div", {}, item.question, schedule,
+      item.waitingForCoverage ? " · " + rdText("待补充感知覆盖") : null,
+      watchSummary(item.watch), checkSummary(item.lastCheck));
   }
   function render(bot, open) {
     const identity = JSON.stringify([bot.appId, bot.key]);
@@ -68,12 +90,15 @@ window.RunDeskBots = (() => {
         field("当前判断", bot.judgment || rdText("等待首个判断")),
         field("判断依据", items(bot.evidence, evidence, "尚无证据")),
         field("感知覆盖", [label(bot.coverage?.status || "unknown"), formatTime(bot.coverage?.through)].filter(Boolean).join(" · ")),
-        field("待查议程", items(bot.agenda, a => [a.question, formatTime(a.dueAt), a.waitingForCoverage ? rdText("待补充感知覆盖") : "", formatTime(a.retryAt)].filter(Boolean).join(" · "), "暂无待查问题")),
-        field("当前行动", action ? [label(action.kind), label(action.reason), action.question, action.coverageUncertain ? rdText("感知覆盖尚未确认") : ""].filter(Boolean).join(" · ") : rdText("等待下一次检查")),
+        field("待查议程", items(bot.agenda, agendaItem, "暂无待查问题")),
+        field("当前行动", action ? el("div", {},
+          [label(action.kind), label(action.reason), action.question, action.coverageUncertain ? rdText("感知覆盖尚未确认") : ""].filter(Boolean).join(" · "),
+          watchSummary(action.watch)) : rdText("等待下一次检查")),
         field("最近决策", label(bot.lastDecision)),
         bot.lastError ? field("最近错误", [bot.lastError, formatTime(bot.blockedUntil)].filter(Boolean).join(" · ")) : null,
         bot.history?.length ? field("行动记录", items(bot.history,
-          row => [formatTime(row.at), label(row.kind), row.question, row.error || row.judgment].filter(Boolean).join(" · "), "")) : null,
+          row => el("div", {}, [formatTime(row.at), label(row.kind), row.question, row.error || row.judgment].filter(Boolean).join(" · "),
+            checkSummary(row.check)), "")) : null,
         field("通知偏好", rdText(bot.quiet ? "减少通知" : "常规通知"))),
       feedback);
     return details;

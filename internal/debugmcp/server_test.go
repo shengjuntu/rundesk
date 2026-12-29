@@ -87,7 +87,7 @@ func TestLifecycleValidationAndNoControlForwarding(t *testing.T) {
 			Annotations map[string]bool `json:"annotations"`
 		} `json:"tools"`
 	}
-	if json.Unmarshal(rows[10]["result"], &catalog) != nil || len(catalog.Tools) != 24 {
+	if json.Unmarshal(rows[10]["result"], &catalog) != nil || len(catalog.Tools) != 27 {
 		t.Fatal("missing tools", string(rows[10]["result"]))
 	}
 	names := map[string]bool{}
@@ -97,7 +97,7 @@ func TestLifecycleValidationAndNoControlForwarding(t *testing.T) {
 			t.Fatal(tool)
 		}
 	}
-	if !names["debug_llm_requests"] || !names["debug_llm_request"] || !names["debug_observations"] || !names["debug_activity"] || !names["debug_transcript"] {
+	if !names["debug_diagnosis"] || !names["debug_checkpoints"] || !names["debug_llm_requests"] || !names["debug_llm_request"] || !names["debug_observations"] || !names["debug_activity"] || !names["debug_transcript"] || !names["debug_artifacts"] {
 		t.Fatal("missing observation tools")
 	}
 	if !bytes.Contains(rows[11]["result"], []byte(`"isError":false`)) {
@@ -202,6 +202,12 @@ func TestDurationSortSchemaAndForwarding(t *testing.T) {
 		tool := entry.(map[string]any)
 		props := tool["inputSchema"].(map[string]any)["properties"].(map[string]any)
 		schema, exists := props["sort"]
+		if tool["name"] == "debug_transcript" {
+			if !exists || fmt.Sprint(schema.(map[string]any)["enum"]) != "[latest]" {
+				t.Fatal("transcript must expose only latest", schema)
+			}
+			continue
+		}
 		want := tool["name"] == "debug_steps" || tool["name"] == "debug_issues"
 		if exists != want {
 			t.Fatal("sort exposed on inapplicable tool", tool["name"])

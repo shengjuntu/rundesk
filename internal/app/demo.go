@@ -225,12 +225,34 @@ func DemoAgent() {
 					case <-time.After(1500 * time.Millisecond):
 					}
 				}
-				if strings.Contains(userText, "轨迹") {
+				agentDemo := strings.TrimSpace(userText) == "协作轨迹"
+				if agentDemo {
+					if !demoCollaboration(tid, turn, notify, ch) {
+						interrupted = true
+						return
+					}
+				} else if strings.Contains(userText, "轨迹") || strings.TrimSpace(userText) == "活动流" {
 					samples := []map[string]any{
 						{"id": "reason-" + turn, "type": "reasoning", "summary": []string{"演示：检查输入和项目配置。"}},
 						{"id": "inspect-" + turn, "type": "commandExecution", "command": "python checks.py", "cwd": dir, "aggregatedOutput": "演示检查：缺少配置项 MODEL_ENDPOINT（未执行真实命令）。", "exitCode": 1, "status": "failed"},
 						{"id": "mcp-" + turn, "type": "mcpToolCall", "server": "demo-inventory", "tool": "list_resources", "arguments": map[string]string{"scope": "workspace"}, "result": map[string]any{"resources": []string{"images", "reports"}, "note": "模拟结果，未调用 MCP"}, "status": "completed"},
 						{"id": "compact-" + turn, "type": "contextCompaction"},
+					}
+					if strings.TrimSpace(userText) == "活动流" {
+						poll := []map[string]any{samples[0]}
+						for i := 1; i <= 5; i++ {
+							poll = append(poll, map[string]any{
+								"id": fmt.Sprintf("poll-%d-%s", i, turn), "type": "commandExecution",
+								"command": "python progress.py", "cwd": dir, "exitCode": 0, "status": "completed",
+								"aggregatedOutput": fmt.Sprintf("同步进度 %d%%", i*20),
+							})
+						}
+						samples = append(poll, samples[1:]...)
+						samples = append(samples, map[string]any{
+							"id": "verify-" + turn, "type": "commandExecution", "command": "python verify.py",
+							"cwd": dir, "exitCode": 0, "status": "completed",
+							"aggregatedOutput": strings.Repeat("检查记录 · 模拟数据 ✓\n", 1500) + "演示检查结束",
+						})
 					}
 					for _, item := range samples {
 						startItem := map[string]any{"id": item["id"], "type": item["type"], "command": item["command"], "server": item["server"], "tool": item["tool"]}
@@ -278,6 +300,12 @@ func DemoAgent() {
 				itemID := "message-" + turn
 				notify("item/started", base(map[string]any{"item": map[string]any{"id": itemID, "type": "agentMessage", "text": ""}}))
 				message := "这是 **RunDesk 演示模式**，没有调用真实模型。\n\n运行后台、事件流和调试面板已经连通。你可以刷新页面，验证会话恢复；输入「审批」查看人工审批流程。\n\n真实运行时，后台会直接连接本机的 Codex App Server，继续使用 Codex 的 Skills、MCP 和原生上下文管理。"
+				if strings.TrimSpace(userText) == "制品追踪" {
+					message = "打开「轨迹 → 制品追踪」，核对 summary.csv 的写入步骤和 demo-report.md 的轮次记录。此示例未调用真实模型。"
+				}
+				if agentDemo {
+					message = "这是模拟协作记录。打开「轨迹 → 协作轨迹」，查看两次委派、嵌套检查和复核失败后的恢复。本轮没有调用真实模型。"
+				}
 				for _, part := range []rune(message) {
 					select {
 					case <-ch:
@@ -300,6 +328,23 @@ func DemoAgent() {
 							if f, e := root.OpenFile(filepath.Join(rel, "demo-report.md"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600); e == nil {
 								_, _ = f.WriteString("# RunDesk 演示产物\n\n此文件由协议模拟器生成，用于验证文件展示与下载。\n")
 								f.Close()
+							}
+							if strings.TrimSpace(userText) == "制品追踪" {
+								// Include one explicit write as well as demo-report.md, whose
+								// origin is intentionally absent from the native tool trace.
+								name := filepath.ToSlash(filepath.Join(rel, "summary.csv"))
+								body := "region,total\nEU,120\n"
+								item := map[string]any{"id": "write-" + turn, "type": "fileChange"}
+								notify("item/started", base(map[string]any{"item": item}))
+								complete := map[string]any{"id": "write-" + turn, "type": "fileChange", "status": "failed"}
+								if f, err := root.OpenFile(name, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0600); err == nil {
+									_, writeErr := f.WriteString(body)
+									if closeErr := f.Close(); writeErr == nil && closeErr == nil {
+										complete["status"] = "completed"
+										complete["changes"] = []any{map[string]any{"path": name, "kind": map[string]string{"type": "add"}, "diff": "@@ -0,0 +1,2 @@\n+region,total\n+EU,120\n"}}
+									}
+								}
+								notify("item/completed", base(map[string]any{"item": complete}))
 							}
 							root.Close()
 						}

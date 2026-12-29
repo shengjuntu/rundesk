@@ -93,6 +93,10 @@ func TestKunMCPWorkerApprovalScopesAndFrozenConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	_, err = m.RegisterApplication("kun-test", ApplicationInput{Name: "kun-test", InstanceID: i.ID, WorkspaceID: w.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
 	const secret = "credential-not-for-journal"
 	t.Setenv("KUN_HTTP_TEST_SECRET", secret)
 	var external, models atomic.Int32
@@ -161,10 +165,6 @@ func TestKunMCPWorkerApprovalScopesAndFrozenConfig(t *testing.T) {
 	if _, err = m.SaveMCP(w.ID, "fixture", "0", config, false, i.ID); err != nil {
 		t.Fatal(err)
 	}
-	_, err = m.RegisterApplication("kun-test", ApplicationInput{Name: "kun-test", InstanceID: i.ID, WorkspaceID: w.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
 	_, runKey, err := m.CreateApplicationKey("kun-test", KeyInput{Name: "runner", WorkspaceIDs: []string{w.ID}, Scopes: []string{"read", "run"}})
 	if err != nil {
 		t.Fatal(err)
@@ -176,11 +176,10 @@ func TestKunMCPWorkerApprovalScopesAndFrozenConfig(t *testing.T) {
 	_, _, foreign := setupKey(t, m, "foreign", w.ID, "read", "run", "approvals")
 	handler := NewHandler(m, "admin-secret-01234567890123456789", true)
 	created := appRequest(handler, "POST", "/api/v1/sessions", string(p.JSON(map[string]string{"workspaceId": w.ID, "title": "MCP approval"})), runKey, "mcp-session-create-001")
-	if created.Code != 200 {
+	if created.Code != http.StatusConflict || !strings.Contains(created.Body.String(), "kun_maintenance_only") {
 		t.Fatal(created.Code, created.Body.String())
 	}
-	var session Session
-	_ = json.Unmarshal(created.Body.Bytes(), &session)
+	session := retainedKunApplication(t, m, w.ID, i.ID, "kun-test")
 	if _, err = m.Start(session.ID, Input{Text: "lookup"}); err != nil {
 		t.Fatal(err)
 	}

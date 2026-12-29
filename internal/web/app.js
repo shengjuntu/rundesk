@@ -188,7 +188,18 @@ async function boot() {
   $("#startup-loading")?.remove();
   if(await RunDeskLanguage.restoreDraft())return;
   const linkedSession=new URLSearchParams(location.search).get("session");
-  if(linkedSession){const linked=await api("/sessions/"+encodeURIComponent(linkedSession));renderInstanceOptions(linked.instanceId);$("#workspace").value=linked.workspaceId;updateWorkspaceLabel();await refreshSessions();setProductPage("conversation");await selectSession(linked.id);return;}
+  if(linkedSession){
+    const showTrace=location.hash==="#trace";
+    const linked=await api("/sessions/"+encodeURIComponent(linkedSession));
+    renderInstanceOptions(linked.instanceId);
+    $("#workspace").value=linked.workspaceId;
+    updateWorkspaceLabel();
+    await refreshSessions();
+    setProductPage("conversation");
+    await selectSession(linked.id);
+    if(showTrace&&state.session?.id===linked.id)window.RunDeskTraceUI?.open();
+    return;
+  }
   if (await restoreProductRoute()) return;
   // A plain startup lands in a ready conversation, including installations
   // with stale Kun/removed Agent preferences from older initialization.

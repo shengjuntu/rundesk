@@ -1,6 +1,6 @@
 // Small shared widgets; queries never become messages in the target conversation.
 function kunHarnessChangeReason(s,selected){
- if(selected)return "固定历史快照只读；请先选择“跟随现场”。";
+ if(selected)return "固定历史快照只读；请先选择“检查当前控制状态”。";
  if(!s)return "当前状态不可用，请刷新。";
  if(s.fork||s.diagnostic)return "首批仅支持普通 Kun 运行；分叉和诊断保持固定组合。";
  if(s.status!=="paused"||s.phase!=="before_model"||s.debug?.pause?.phase!=="before_model")return "请先暂停在模型请求前。";

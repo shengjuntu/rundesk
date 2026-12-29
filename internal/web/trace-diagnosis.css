@@ -1,0 +1,67 @@
+.rdx,.rdx-pick{--edge:#dce4ec;--muted:#52657a;--blue:#245ba1;color:#20354e;font:13px/1.6 system-ui,sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.rdx *{box-sizing:border-box}
+.rdx h3,.rdx-pick h3{margin:0;font-size:16px;letter-spacing:.015em}
+.rdx h4{margin:18px 0 7px;font-size:13px}
+.rdx p,.rdx-pick p{margin:5px 0 9px}
+.rdx-sub,.rdx-meta,.rdx-foot,.rdx-ratio{color:var(--muted);font-size:12px}
+.rdx-error{--ink:#ab3725;--tint:#fff0eb}
+.rdx-warning{--ink:#965505;--tint:#fff5da}
+.rdx-gap{--ink:#506587;--tint:#edf1f8}
+.rdx-ok{--ink:#107259;--tint:#e7f8f2}
+.rdx-summary,.rdx-wall,.rdx-links,.rdx-later,.rdx-legend-item,.rdx summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rdx-summary{justify-content:space-between;padding:15px 20px;background:#f7f9fc;border:1px solid var(--edge);border-left:4px solid var(--ink);border-radius:10px;margin-bottom:20px}
+.rdx-title h3{color:var(--ink);font-size:18px;margin-bottom:2px}
+.rdx-counts{display:grid;grid-template-columns:repeat(4,1fr);gap:22px}
+.rdx-metric{display:grid;font-size:12px;color:var(--muted);padding:0 12px;border-left:1px solid var(--edge)}
+.rdx-metric strong{font-size:21px;color:#21344d;line-height:1.28}
+.rdx-grid{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:32px}
+.rdx-performance{border-left:1px solid var(--edge);padding-left:30px}
+.rdx details{background:white;border:1px solid var(--edge);border-radius:9px;margin:10px 0;padding:0;box-shadow:none}
+.rdx summary{cursor:pointer;padding:12px;list-style:none;line-height:1.5;font-size:13px}
+.rdx summary::-webkit-details-marker{display:none}
+.rdx summary:after{content:"＋";color:#60748a}
+.rdx details[open]>summary:after{content:"−"}
+.rdx-level{color:var(--ink);background:var(--tint);padding:2px 8px;border-radius:5px;font-weight:600;font-size:12px}
+.rdx-meta{margin-left:auto}
+.rdx-body,.rdx-cost-body{padding:0 14px 14px}
+.rdx-body .rdx-reason{margin:0 0 10px}
+.rdx-line{display:grid;grid-template-columns:52px 1fr;gap:6px;padding:7px 0;border-top:1px solid #ecf0f6}
+.rdx-line b{color:#315680}
+.rdx-later,.rdx-gap-note,.rdx-empty{padding:10px 12px;background:#f2f6fb;border-radius:7px;color:#465974}
+.rdx-later{color:#106a54;background:#edf9f5;margin-bottom:10px}
+.rdx-links{margin-top:8px;gap:6px}
+.rdx button,.rdx-pick button{font:inherit;font-size:12px;background:white;color:#365472;border:1px solid #d6e0ea;border-radius:6px;padding:4px 9px;min-height:28px;box-shadow:none}
+.rdx .rdx-id{color:var(--blue);background:#eff5ff;border-color:transparent;padding-inline:7px;font-weight:550}
+.rdx .rdx-ask{margin-left:auto;color:var(--blue);border-color:#b9ccea}
+.rdx button:hover,.rdx-pick button:hover{border-color:#85a6d4;background:#e5efff}
+.rdx-pick .rdx-run{display:block;width:100%;margin:7px 0;padding:12px;text-align:left;font-size:14px;white-space:normal}
+.rdx-wall{margin:8px 0}.rdx-wall strong{font-size:20px;margin-right:auto}
+.rdx-stack{display:flex;height:11px;overflow:hidden;border-radius:5px;margin:8px 0}
+.rdx-single,.rdx-fill{background:#356eaf}
+.rdx-overlap{background:repeating-linear-gradient(110deg,#138577 0 4px,#36a296 4px 7px)}
+.rdx-stack .rdx-gap,.rdx-swatch.rdx-gap{background:#cad4e0}
+.rdx-swatch{display:inline-block;width:10px;height:10px;border-radius:3px}
+.rdx-legend-item{padding:3px 0}
+.rdx-legend-item b{margin-left:auto}
+.rdx-ratio{width:53px;text-align:right}
+.rdx .rdx-cost{border:0;border-bottom:1px solid var(--edge);border-radius:0;margin:0}
+.rdx-cost summary{flex-wrap:nowrap;padding:9px 0;font-size:12px}
+.rdx-cost summary b{min-width:63px;text-align:right}
+.rdx-kind{width:82px}
+.rdx-rank{min-width:18px;color:var(--muted)}
+.rdx-track{height:6px;flex:1;background:#e5edf7;border-radius:5px;overflow:hidden}
+.rdx-fill{display:block;height:100%}
+.rdx .rdx-cost-body{background:#f7f9fc;padding:12px;border-radius:7px;margin-bottom:10px}
+.rdx .rdx-foot{margin:18px 0 0;border-top:1px solid var(--edge);padding-top:12px}
+@media(max-width:900px){
+ .rdx-grid{grid-template-columns:minmax(0,1fr);gap:18px}
+ .rdx-performance{border:0;padding:0}
+ .rdx-counts{width:100%;gap:0}
+ .rdx-metric{padding-left:8px;padding-right:2px;font-size:11px}
+ .rdx-metric:first-child{border:0;padding-left:0}
+ .rdx-summary{padding:12px}
+ .rdx .rdx-ask{margin-left:0}
+ .rdx .rdx-body{padding:0 10px 10px}
+ .rdx .rdx-line{grid-template-columns:44px 1fr}
+ .rdx .rdx-item summary{padding:10px;gap:6px}
+}
