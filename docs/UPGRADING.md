@@ -1,3 +1,13 @@
+## 0.92.0：完整评测批次与 Kun 小模型兼容
+
+- 使用新版 `scripts/run-engine-suite.py` 按案例执行并支持 `--resume`。
+- Kun 的 Qwen 兼容修复只作用于只读工具，写入参数仍需严格通过校验。
+
+## v0.92.0：完整评测批次与 Kun 小模型兼容
+
+- 使用新版 `scripts/run-engine-suite.py` 按案例执行并支持 `--resume`。
+- Kun 的 Qwen 兼容修复只作用于只读工具，写入参数仍需严格通过校验。
+
 ## v0.91.0：固定30项引擎评测与Qwen兼容
 
 - 使用随版本发布的 `engine-suite.json` 载入30项固定任务。

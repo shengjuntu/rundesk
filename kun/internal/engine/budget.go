@@ -103,6 +103,10 @@ func (e *Engine) finishTool(call p.ToolCall, intent toolIntent, result toolResul
 	observeRead(&e.state, call, intent, result, status)
 	e.state.Actions[call.ID] = status
 	e.state.Messages = append(e.state.Messages, p.Message{Role: "tool", ToolCallID: call.ID, Content: result.Output})
+	if isQwenModel(e.state.Config.Model) {
+		guidance := "Tool result received. Decide whether another tool is needed. If the task is complete, answer the user's requested value itself, without a field name, punctuation, or explanation."
+		e.state.Messages = append(e.state.Messages, p.Message{Role: "system", Content: guidance})
+	}
 	e.state.Pending = e.state.Pending[1:]
 	e.state.Phase = "after_tool"
 	if result.IsError {

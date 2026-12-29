@@ -1,8 +1,8 @@
 # 验证范围与复验
 
-RunDesk **0.90.0** 的本版验证项目与实际结果见[发布验证记录](validation/current/release-091.json)。
+RunDesk **0.92.0** 的本版验证项目与实际结果见[发布验证记录](validation/current/release-092.json)。
 
-## 0.90.0 规划与配对评测
+## 0.92.0 规划与配对评测
 
 `node scripts/engine-comparisons-host-test.cjs bin/rundesk` 使用独立临时目录、真实 Codex App Server 和 Kun worker，两个模型端点均为本地模拟。复验方式见[评测指南](ENGINE-COMPARISON.md)。
 

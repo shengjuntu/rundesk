@@ -69,6 +69,24 @@ func TestCodingWorkspaceAndWriteBoundary(t *testing.T) {
 		t.Fatal("symlink search")
 	}
 }
+
+func TestCopyFileIsWorkspaceBounded(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "source.txt"), []byte("copy me"), 0600)
+	if _, err := executeTool(dir, true, codingCall("copy_file", map[string]any{"path": "source.txt", "copyPath": "nested/target.txt"})); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, "nested", "target.txt"))
+	if err != nil || string(data) != "copy me" {
+		t.Fatalf("copy result: %q %v", data, err)
+	}
+	if _, err := executeTool(dir, true, codingCall("copy_file", map[string]any{"path": "../source.txt", "copyPath": "escape.txt"})); err == nil {
+		t.Fatal("copy escaped workspace")
+	}
+	if _, err := executeTool(dir, false, codingCall("copy_file", map[string]any{"path": "source.txt", "copyPath": "blocked.txt"})); err == nil {
+		t.Fatal("read-only copy was allowed")
+	}
+}
 func TestCodingSearchAndCancellation(t *testing.T) {
 	dir := t.TempDir()
 	os.Mkdir(filepath.Join(dir, "nested"), 0700)

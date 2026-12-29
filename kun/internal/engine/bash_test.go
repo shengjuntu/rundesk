@@ -91,7 +91,7 @@ func TestBashDisabledAndFixtureCannotExecute(t *testing.T) {
 	if _, err := fixture.Start(in); err == nil {
 		t.Fatal("fixture accepted Bash")
 	}
-	if len(toolDefinitions(true, true)) != 7 || len(toolDefinitions(false, false)) != 4 {
+	if len(toolDefinitions(true, true)) != 8 || len(toolDefinitions(false, false)) != 4 {
 		t.Fatal("wrong capability catalog")
 	}
 }

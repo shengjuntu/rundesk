@@ -25,6 +25,7 @@ func toolDefinitions(write bool, bash ...bool) []any {
 	}
 	if write {
 		out = append(out, tool("write_file", "Write UTF-8 content to a workspace-relative file. Existing content is replaced. Maximum 128 KiB.", map[string]any{"path": str, "content": str}, []string{"path", "content"}))
+		out = append(out, tool("copy_file", "Copy one UTF-8 workspace file to another workspace-relative file.", map[string]any{"path": str, "copyPath": str}, []string{"path", "copyPath"}))
 	}
 	out = append(out,
 		tool("grep", "Search UTF-8 project files using a Go regular expression. Relative paths only; skips symlinks/binary/large files; returns bounded matches and truncation/skipped counts.", map[string]any{"pattern": str, "path": str, "glob": str, "ignoreCase": map[string]any{"type": "boolean"}, "literal": map[string]any{"type": "boolean"}, "limit": map[string]any{"type": "integer", "minimum": 1, "maximum": 500}}, []string{"pattern"}),
@@ -55,12 +56,19 @@ func executeTool(workspace string, allowWrite bool, call p.ToolCall, contexts ..
 	if e := json.Unmarshal([]byte(call.Function.Arguments), &args); e != nil || args == nil {
 		return "", fmt.Errorf("arguments must be an object")
 	}
-	var path, content string
+	var path, content, copyPath string
 	if e := json.Unmarshal(args["path"], &path); e != nil {
 		return "", fmt.Errorf("path must be a string")
 	}
 	for key := range args {
-		if key != "path" && (key != "content" || call.Function.Name != "write_file") {
+		allowed := key == "path"
+		if call.Function.Name == "write_file" && key == "content" {
+			allowed = true
+		}
+		if call.Function.Name == "copy_file" && key == "copyPath" {
+			allowed = true
+		}
+		if !allowed {
 			return "", fmt.Errorf("unknown argument %s", key)
 		}
 	}
@@ -70,6 +78,31 @@ func executeTool(workspace string, allowWrite bool, call p.ToolCall, contexts ..
 	clean := filepath.Clean(path)
 	if clean == ".." || strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
 		return "", fmt.Errorf("path escapes workspace")
+	}
+	if call.Function.Name == "copy_file" {
+		if e := json.Unmarshal(args["copyPath"], &copyPath); e != nil {
+			return "", fmt.Errorf("copyPath must be a string")
+		}
+		if copyPath == "" || filepath.IsAbs(copyPath) || strings.Contains(copyPath, "\\") || strings.ContainsRune(copyPath, 0) {
+			return "", fmt.Errorf("copyPath must be workspace-relative")
+		}
+		copyClean := filepath.Clean(copyPath)
+		if copyClean == ".." || strings.HasPrefix(copyClean, ".."+string(filepath.Separator)) {
+			return "", fmt.Errorf("copyPath escapes workspace")
+		}
+		if !allowWrite {
+			return "", fmt.Errorf("copy_file is disabled")
+		}
+		readCall := p.ToolCall{Type: "function", Function: p.Function{Name: "read_file", Arguments: string(p.JSON(map[string]string{"path": clean}))}}
+		data, err := executeTool(workspace, false, readCall, ctx)
+		if err != nil {
+			return "", err
+		}
+		writeCall := p.ToolCall{Type: "function", Function: p.Function{Name: "write_file", Arguments: string(p.JSON(map[string]string{"path": copyClean, "content": data}))}}
+		if _, err = executeTool(workspace, true, writeCall, ctx); err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("Copied %d bytes from %s to %s", len(data), clean, copyClean), nil
 	}
 	root, e := os.OpenRoot(workspace)
 	if e != nil {
@@ -168,4 +201,31 @@ func executeTool(workspace string, allowWrite bool, call p.ToolCall, contexts ..
 	default:
 		return "", fmt.Errorf("unknown tool %s", call.Function.Name)
 	}
+}
+
+// compactToolDefinitions keeps the protocol identical while reducing verbose
+// descriptions for small local instruction models. Schema validation remains
+// unchanged because the durable state keeps the full catalog.
+func compactToolDefinitions(write bool, bash bool) []any {
+	defs := toolDefinitions(write, bash)
+	desc := map[string]string{
+		"read_file":  "Read a UTF-8 workspace file.",
+		"list_files": "List one workspace directory.",
+		"write_file": "Write UTF-8 content to a workspace file.",
+		"copy_file":  "Copy one workspace file to another.",
+		"grep":       "Search workspace text files.",
+		"find":       "Find workspace files by glob.",
+		"edit_file":  "Apply exact edits to a workspace file.",
+		"bash":       "Run a command in the workspace.",
+	}
+	for _, raw := range defs {
+		if item, ok := raw.(map[string]any); ok {
+			if fn, ok := item["function"].(map[string]any); ok {
+				if name, ok := fn["name"].(string); ok {
+					fn["description"] = desc[name]
+				}
+			}
+		}
+	}
+	return defs
 }

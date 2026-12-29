@@ -1,4 +1,4 @@
-RunDesk v0.91.0
+RunDesk v0.92.0
 
 # RunDesk
 
@@ -62,7 +62,7 @@ Administrators can use the [Skill center](docs/SKILL-CENTER.md) to search ClawHu
 
 ## Current source version
 
-**RunDesk 0.91.0 · bundled Kun 0.19.0 · worker protocol 16**
+**RunDesk 0.92.0 · bundled Kun 0.19.0 · worker protocol 16**
 
 Choose direct execution, planning, or bounded plan revisions in the Kun instance editor. Administrators can use Tasks → Engine evaluation to compare Kun and Codex against the same cases in fresh workspaces. See the [evaluation guide](docs/ENGINE-COMPARISON.md).
 

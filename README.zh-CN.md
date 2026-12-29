@@ -1,4 +1,4 @@
-RunDesk v0.91.0
+RunDesk v0.92.0
 
 # RunDesk
 
@@ -60,7 +60,7 @@ RunDesk 通过 Kun 集成提供模块状态检查和执行循环策略选择。�
 
 ## 当前源码版本
 
-**RunDesk 0.91.0 · 随包 Kun 0.19.0 · worker 协议 16**
+**RunDesk 0.92.0 · 随包 Kun 0.19.0 · worker 协议 16**
 
 在 Kun 实例中选择执行策略。管理员可以在「任务 → 引擎评测」使用同一份案例对比 Kun 与 Codex。详见[任务规划、纠错与对比评测](docs/ENGINE-COMPARISON.md)。
 

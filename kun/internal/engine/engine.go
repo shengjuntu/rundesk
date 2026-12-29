@@ -280,7 +280,7 @@ func (e *Engine) Start(in p.Start) (out p.State, startErr error) {
 			kept = append(kept, m)
 		}
 	}
-	prompt := "You are Kun, an independent agent engine. Use the provided tools when needed. Paths are workspace-relative. Report tool failures honestly.\n" + in.Config.SystemPrompt
+	prompt := "You are Kun, an independent agent engine. Use the provided tools when needed. Paths are workspace-relative. Report tool failures honestly. If the user names a file, inspect it with a tool before answering. If the user requests a file change, use the appropriate write or edit tool and verify the result. When the user requests an exact short reply, output only that text with no punctuation or explanation. For extraction requests, return the value itself, never the field or key label. For table lookups, use the column named in the question, not the row identifier or the first column.\n" + in.Config.SystemPrompt
 	if in.Config.AllowBash {
 		prompt += "\nThe bash tool runs on the host with the worker account permissions. Each command starts in the project directory with a fresh shell; cd and exports do not persist. Inspect stdout, stderr and exitCode; an error or timeout may have partial effects. File-tool write restrictions do not sandbox Bash."
 	}
@@ -735,6 +735,11 @@ func (e *Engine) loop(ctx context.Context) {
 			}
 			e.mu.Lock()
 			call := e.state.Pending[0]
+			if repaired, changed := repairQwenReadArguments(e.state.Config.Model, call); changed {
+				call = repaired
+				e.state.Pending[0] = repaired
+				_ = e.record("kun/tool.arguments_repaired", map[string]any{"callId": repaired.ID, "tool": repaired.Function.Name, "reason": "qwen_read_only_unknown_fields"})
+			}
 			if failure = e.checkBudget("tool"); failure != nil {
 				e.mu.Unlock()
 				return

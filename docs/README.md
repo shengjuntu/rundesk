@@ -1,5 +1,5 @@
-RunDesk 0.91.0
-RunDesk v0.91.0
+RunDesk 0.92.0
+RunDesk v0.92.0
 
 # RunDesk 文档 / Documentation
 

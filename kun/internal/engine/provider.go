@@ -3,6 +3,7 @@ package kun
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	p "github.com/your-org/kun/sdk/protocol"
@@ -24,6 +25,9 @@ func requestBody(s p.State) map[string]any {
 	var definitions any = s.ToolDefinitions
 	if len(s.ToolDefinitions) == 0 {
 		definitions = toolDefinitions(s.Config.AllowWrite, s.Config.AllowBash)
+	}
+	if isQwenModel(s.Config.Model) {
+		definitions = compactToolDefinitions(s.Config.AllowWrite, s.Config.AllowBash)
 	}
 	body := map[string]any{"model": s.Config.Model, "messages": s.Messages, "tools": definitions, "stream": true}
 	// Qwen3 exposes reasoning as an optional template mode. Explicitly disable it for ordinary RunDesk turns so a local model cannot finish with only a hidden reasoning channel.
@@ -114,6 +118,7 @@ func modelCallOnce(ctx context.Context, s p.State, key string) (completion, erro
 		if e = checkFinish(v.Choices[0].Finish); e != nil {
 			return result, e
 		}
+		normalizeContentToolCall(&result.Message)
 		return result, validateCompletion(result)
 	}
 	decoder := newSSEDecoder(reader)
@@ -188,6 +193,7 @@ func modelCallOnce(ctx context.Context, s p.State, key string) (completion, erro
 	for _, i := range indices {
 		result.Message.ToolCalls = append(result.Message.ToolCalls, *calls[i])
 	}
+	normalizeContentToolCall(&result.Message)
 	return result, validateCompletion(result)
 }
 func checkFinish(s string) error {
@@ -214,4 +220,60 @@ func validateCompletion(c completion) error {
 		return fmt.Errorf("empty model completion")
 	}
 	return nil
+}
+
+func isQwenModel(model string) bool { return strings.Contains(strings.ToLower(model), "qwen") }
+
+func normalizeContentToolCall(message *p.Message) {
+	if message == nil || len(message.ToolCalls) != 0 {
+		return
+	}
+	raw := strings.TrimSpace(message.Content)
+	if raw == "" {
+		return
+	}
+	raw = strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(raw, "<tool_call>"), "</tool_call>"))
+	if strings.HasPrefix(raw, "```") {
+		if newline := strings.IndexByte(raw, '\n'); newline >= 0 {
+			raw = strings.TrimSpace(raw[newline+1:])
+		}
+		raw = strings.TrimSpace(strings.TrimSuffix(raw, "```"))
+	}
+	var value struct {
+		Name      string          `json:"name"`
+		Tool      string          `json:"tool"`
+		Arguments json.RawMessage `json:"arguments"`
+		Function  *struct {
+			Name      string          `json:"name"`
+			Arguments json.RawMessage `json:"arguments"`
+		} `json:"function"`
+	}
+	if json.Unmarshal([]byte(raw), &value) != nil {
+		return
+	}
+	name := value.Name
+	args := value.Arguments
+	if name == "" {
+		name = value.Tool
+	}
+	if name == "" && value.Function != nil {
+		name, args = value.Function.Name, value.Function.Arguments
+	}
+	known := map[string]bool{"read_file": true, "list_files": true, "write_file": true, "copy_file": true, "grep": true, "find": true, "edit_file": true, "bash": true}
+	if !known[name] || len(args) == 0 || string(args) == "null" {
+		return
+	}
+	if args[0] == '"' {
+		var decoded string
+		if json.Unmarshal(args, &decoded) != nil {
+			return
+		}
+		args = []byte(decoded)
+	}
+	if !json.Valid(args) {
+		return
+	}
+	hash := sha256.Sum256([]byte(raw))
+	message.Content = ""
+	message.ToolCalls = []p.ToolCall{{ID: fmt.Sprintf("content-%x", hash[:6]), Type: "function", Function: p.Function{Name: name, Arguments: string(args)}}}
 }

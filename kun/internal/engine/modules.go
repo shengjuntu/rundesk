@@ -198,3 +198,42 @@ func (e *Engine) executeAction(ctx context.Context, intent toolIntent, call p.To
 	}
 	return toolResult{Output: out}, nil
 }
+
+// repairQwenReadArguments removes fields that a small model sometimes copies
+// from a neighboring write schema. It is limited to read-only builtins and
+// the repaired object still goes through the normal strict schema validator.
+func repairQwenReadArguments(model string, call p.ToolCall) (p.ToolCall, bool) {
+	if !isQwenModel(model) {
+		return call, false
+	}
+	allowed := map[string]map[string]bool{
+		"read_file":  {"path": true},
+		"list_files": {"path": true},
+		"find":       {"pattern": true, "path": true, "limit": true},
+		"grep":       {"pattern": true, "path": true, "glob": true, "ignoreCase": true, "literal": true, "limit": true},
+	}
+	keys, ok := allowed[call.Function.Name]
+	if !ok {
+		return call, false
+	}
+	var object map[string]json.RawMessage
+	if json.Unmarshal([]byte(call.Function.Arguments), &object) != nil || object == nil {
+		return call, false
+	}
+	changed := false
+	for key := range object {
+		if !keys[key] {
+			delete(object, key)
+			changed = true
+		}
+	}
+	if !changed {
+		return call, false
+	}
+	encoded, err := json.Marshal(object)
+	if err != nil {
+		return call, false
+	}
+	call.Function.Arguments = string(encoded)
+	return call, true
+}

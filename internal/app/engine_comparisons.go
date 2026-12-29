@@ -286,7 +286,30 @@ func (m *Manager) awaitComparison(ctx context.Context, start time.Time, limit ti
 			return
 		}
 		_ = m.StopRun(a.SessionID, a.RunID)
+		m.waitComparisonStop(ctx, a.SessionID, a.RunID)
 		return
+	}
+}
+
+// StopRun is cooperative. Wait briefly for the worker to release its admission
+// slot before the resumable batch starts the next independent case.
+func (m *Manager) waitComparisonStop(ctx context.Context, sessionID, runID string) {
+	deadline := time.NewTimer(3 * time.Second)
+	defer deadline.Stop()
+	tick := time.NewTicker(100 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-deadline.C:
+			return
+		case <-tick.C:
+			s, err := m.Session(sessionID)
+			if err != nil || s.RunID != runID || !active(s.Status) {
+				return
+			}
+		}
 	}
 }
 
