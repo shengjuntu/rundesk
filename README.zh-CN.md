@@ -58,7 +58,9 @@ RunDesk 通过 Kun 集成提供模块状态检查和执行循环策略选择。�
 
 ## 当前源码版本
 
-**RunDesk 0.86.0 · 外部 Kun 0.17.0 · worker 协议 16**
+**RunDesk 0.87.0 · 随包 Kun 0.17.0 · worker 协议 16**
+
+[Kun 引擎源码](kun/README.md)已纳入当前仓库。宿主管理队列、权限和事件历史。每个加载的 Kun 会话使用独立进程和执行日志。两个程序共用[一份 SDK](kun/sdk)。详见[运行架构](docs/ARCHITECTURE.md#kun-runtime)。
 
 0.86.0 新增[智能诊断](docs/TRACE.md#trace-diagnosis)。打开“轨迹 → 智能诊断”，选择轮次，核对失败证据、重叠耗时和复验建议。查看报告不调用模型。“准备追问”只填写草稿，确认后才发送。可在安装 Go 和 Node.js 的环境中用 `node scripts/trace-diagnosis-demo.cjs > diagnosis.html` 生成离线演示。
 
@@ -101,12 +103,12 @@ RunDesk 独立运行，不依赖 HarnessRouter。UHP 不支持的步数及输出
 
 ## 快速开始
 
-Linux 或 Windows 部署目录包含 RunDesk、`recipes/`、`config/` 和对应平台的启动文件；打包时明确提供独立 Kun 才会一并加入。部署后宿主机无需 Go、Python、Node.js 或 npm。
+Linux 和 Windows 完整包包含 RunDesk、Kun、`recipes/`、`config/` 和平台启动文件。启动程序无需 Go、Python、Node.js 或 npm。
 
 Linux 解压后执行：
 
 ```bash
-chmod +x ./start-rundesk.sh
+chmod +x ./start-rundesk.sh ./rundesk ./kun
 ./start-rundesk.sh
 ```
 
@@ -118,10 +120,11 @@ Windows 解压后双击 `start-rundesk.cmd`。打开 <http://127.0.0.1:3210>，�
 
 ```bash
 make build
+./bin/rundesk --check-kun
 ./bin/rundesk --data ./data
 ```
 
-用 `make package PACKAGE_DIR=../rundesk-portable` 在源码树之外生成新的部署目录；需要 Kun 时增加 `KUN_BINARY=/absolute/path/to/kun`。部署到源码目录之外时，还需把 `recipes/`、`config/` 放到可执行文件旁。其他配方目录使用 `RUNDESK_RECIPES_DIR`，自选源列表 JSON 使用 `RUNDESK_BUILD_SOURCES`。WebUI 继续内嵌，用户需要修改的构建资源改为外置文件。详见[部署](docs/SETUP.md)。
+使用 `make package PACKAGE_DIR=../rundesk-portable` 生成双程序部署目录。`make package-windows` 可交叉构建并打包 Windows amd64 版本。只打包宿主可用 `make package-host`。请保持 `recipes/` 和 `config/` 与 RunDesk 同目录。
 
 打开 <http://127.0.0.1:3210> 开始初始化。扫描对象是运行 RunDesk 的机器，也可能是远程服务器；可手工填写模型服务地址，暂不需要的 Codex 或 Docker 可以跳过。仅体验界面、不调用真实模型：
 
@@ -129,13 +132,13 @@ make build
 ./bin/rundesk --data ./demo-data --demo
 ```
 
-使用 Kun 时，先构建独立 Kun 项目，再指定其可执行文件：
+默认使用 RunDesk 同目录的 Kun。已保存的路径优先，启动参数 `--kun` 优先级最高。可手动指定外部 worker。
 
 ```bash
 ./bin/rundesk --data ./data --kun /absolute/path/to/kun/bin/kun
 ```
 
-本包只构建 RunDesk。`third_party/kun-sdk` 是轻量 SDK，宿主构建无需 Kun 内核源码。SDK 的 `your-org` 模块路径为未发布占位，由 `go.mod` 本地替换解析。缺少或不兼容的 Kun 会明确报错。
+`--check-kun` 验证随包程序或指定的 `--kun`，不会打开 RunDesk 数据库。初始化页的“检查当前 worker”还会考虑已保存的路径。协议握手通过后，仍需单独配置模型并通过推理和工具调用测试。
 
 Kun 连接支持工具调用的 Chat Completions 服务；Codex 使用原生模型与认证配置。日常执行使用 Codex 环境，Kun 配置用于维护与保留的研究 API。已有记录保留原身份，普通 Kun 会话不再接收新的日常任务。Windows、Docker 和可选 Codex 安装见[启动与部署](docs/SETUP.md)。
 
@@ -148,7 +151,7 @@ Kun 连接支持工具调用的 Chat Completions 服务；Codex 使用原生模�
 | Harness 开发者与研究者 | [Kun 接入](docs/KUN.md) · [Harness 控制](docs/KUN-HARNESS.md) · [研究 API 与历史资料](docs/README.md#3-harness-开发与研究--harness-research) |
 | 维护者与部署者 | [架构](docs/ARCHITECTURE.md) · [构建中心](docs/BUILD-CENTER.md#build-workbench) · [下载源](docs/BUILD-SOURCES.md) · [升级](docs/UPGRADING.md) · [安全](SECURITY.md) |
 
-本地开发可用 `make test` 运行宿主与 SDK 测试；`make check` 增加 race 检查及 `go vet`。部分集成测试需要独立 Kun 可执行文件。复验方法与当前范围见[验证说明](docs/VALIDATION.md)，历史结果的保留位置见[来源说明](docs/validation/README.md)。
+`make test-kun` 测试引擎、SDK、进程握手及关键联调。`make test` 执行完整宿主测试。`make check` 增加竞态检测和 `go vet`。详见[验证说明](docs/VALIDATION.md)。
 
 ## 执行边界
 
@@ -159,6 +162,6 @@ Kun 连接支持工具调用的 Chat Completions 服务；Codex 使用原生模�
 
 ## 致谢与许可
 
-感谢 [MichaelKinsy/PiG](https://github.com/MichaelKinsy/PiG)、Michael Kinsy 及其贡献者、Mario Zechner / Pi，以及 [HarnessRouter](https://github.com/HarnessRouter/harnessrouter)。独立 Kun 项目保留选取的 PiG SSE 代码与原文 MIT 许可；HarnessRouter/UHP 为应用与后端边界提供设计参考。[上游来源](docs/UPSTREAM.md)区分实际引入的代码与设计参考。
+感谢 [MichaelKinsy/PiG](https://github.com/MichaelKinsy/PiG)、Michael Kinsy 及其贡献者、Mario Zechner / Pi，以及 [HarnessRouter](https://github.com/HarnessRouter/harnessrouter)。仓库内的 Kun 模块保留选取的 PiG SSE 代码与原文 MIT 许可；HarnessRouter/UHP 为应用与后端边界提供设计参考。[上游来源](docs/UPSTREAM.md)区分实际引入的代码与设计参考。
 
 [许可协议](LICENSE) · [第三方声明](THIRD_PARTY_NOTICES.md) · [许可证原文](LICENSES)

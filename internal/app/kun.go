@@ -5,13 +5,13 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"github.com/shengjuntu/rundesk/internal/kunworker"
 	kc "github.com/your-org/kun/sdk/client"
 	p "github.com/your-org/kun/sdk/protocol"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"time"
 )
@@ -22,23 +22,19 @@ func runtimeKind(kind string) string {
 	}
 	return kind
 }
-func (m *Manager) kunExecutable() string {
-	if m.Kun != "" {
-		return m.Kun
-	}
+func (m *Manager) kunWorker() kunworker.Selection {
 	var saved struct {
-		KunPath string `json:"kunPath"`
+		KunPath      string `json:"kunPath"`
+		WorkerSource string `json:"workerSource"`
 	}
-	if m.Store.Get("system", "setup-kun", &saved) == nil && saved.KunPath != "" {
-		return saved.KunPath
+	if m.Kun == "" && m.Store != nil {
+		_ = m.Store.Get("system", "setup-kun", &saved)
 	}
-	exe, _ := os.Executable()
-	name := "kun"
-	if runtime.GOOS == "windows" {
-		name += ".exe"
-	}
-	return filepath.Join(filepath.Dir(exe), name)
+	return kunworker.Select(m.Kun, saved.KunPath, saved.WorkerSource)
 }
+
+func (m *Manager) kunExecutable() string { return m.kunWorker().Path }
+
 func (m *Manager) SetAgentRuntime(id string, revision int, config p.Config) (Instance, error) {
 	config = config.Normalized()
 	if m.Demo && config.Kind == "kun" {

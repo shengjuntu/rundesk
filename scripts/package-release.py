@@ -90,7 +90,14 @@ def stage_release(binary: Path, output: Path, kun: Path | None = None, *, resour
     recipes, config = resource_root / "recipes", resource_root / "config"
     resources = [(directory, resource_files(directory)) for directory in (recipes, config, resource_root / "LICENSES")]
     notices = [(resource_root / name, name) for name in ("LICENSE", "THIRD_PARTY_NOTICES.md")]
-    notices.append((resource_root / "third_party/kun-sdk/LICENSE", "LICENSES/kun-sdk-LICENSE.txt"))
+    notices.append((resource_root / "kun/sdk/LICENSE", "LICENSES/kun-sdk-LICENSE.txt"))
+    if kun is not None:
+        # Keep Kun notices and dependency licenses beside the engine's own MIT license.
+        engine = resource_root / "kun"
+        notices.extend((engine / name, "LICENSES/kun/" + name) for name in ("LICENSE", "THIRD_PARTY_NOTICES.md"))
+        notices.extend((p, "LICENSES/kun/" + p.relative_to(engine).as_posix()) for p in resource_files(engine / "LICENSES"))
+        if not (engine / "LICENSES/PiG-MIT.txt").is_file() or not (engine / "LICENSES/Pi-MIT.txt").is_file():
+            raise ValueError("Missing Kun upstream notices")
     for source, _ in notices:
         if not source.is_file() or any(path.is_symlink() for path in (source, *source.parents) if path != resource_root.parent):
             raise ValueError(f"Missing or linked license/notice: {source}")
@@ -158,7 +165,7 @@ def stage_release(binary: Path, output: Path, kun: Path | None = None, *, resour
             "升级时请通过 --data 明确指定原数据目录，避免改用新空目录。\n"
             "Check rundesk --version before deployment; --binary must match the source checkout used to prepare this package.\n"
             "部署前核对 rundesk --version；打包所选程序须与打包源码版本一致。\n"
-            + ("Kun is included beside RunDesk.\n已包含独立 Kun 程序。\n" if kun else "Kun is optional and is not included. Supply it beside RunDesk or configure it during setup.\n未包含可选的独立 Kun；可放到 RunDesk 旁，或在初始化中配置。\n"),
+            + ("Kun is included. Check the packaged pair with rundesk --check-kun. The server honors --kun, then saved paths, then the bundled worker.\n已包含 Kun。可用 rundesk --check-kun 验证随包程序的握手。启动时优先使用 --kun，其次是已保存的路径，默认使用随包程序。\n" if kun else "Kun is optional and is not included. Supply it beside RunDesk or configure it during setup.\n未包含可选的独立 Kun；可放到 RunDesk 旁，或在初始化中配置。\n"),
             encoding="utf-8", newline="\n")
         entries = {}
         for path in sorted(stage.rglob("*")):
@@ -166,6 +173,9 @@ def stage_release(binary: Path, output: Path, kun: Path | None = None, *, resour
                 payload = path.read_bytes()
                 entries[path.relative_to(stage).as_posix()] = {"bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest()}
         manifest = {"schemaVersion": 1, "sourceVersion": version, "platform": platform, "arch": arch, "kunIncluded": kun is not None, "files": entries}
+        if kun is not None:
+            manifest["kunWorker"] = {"path": "kun" + suffix, "transport": "stdio-jsonl",
+                                     "sha256": entries["kun" + suffix]["sha256"]}
         (stage / "package-manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         # Claim the destination exclusively after all inputs have been copied.
         # A failed commit leaves an explicit marker rather than deleting files.

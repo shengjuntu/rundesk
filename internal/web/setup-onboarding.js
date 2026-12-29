@@ -150,12 +150,45 @@ window.RunDeskOnboarding = (() => {
       }
     } finally {c.scanning=false;if(!c.closed&&c.step===0)render(c);}
   }
+  function workerStatus(c, runtime) {
+    const labels={cli:tr("启动参数 --kun","Startup flag --kun"),configured:tr("已配置的路径","Configured path"),bundled:tr("随包 Kun","Bundled Kun")};
+    const result=el("div",{role:"status",id:"onboarding-worker-result"});
+    const check=action(c,tr("检查当前 worker","Check active worker"),async()=>{
+      result.replaceChildren(note("正在启动临时 worker 并核对协议…","Starting a temporary worker to verify the protocol…"));
+      try{
+        const reply=await api("/setup/check",{method:"POST",body:{kind:"kun-worker"}});
+        if(c.closed||!result.isConnected)return;
+        if(!reply.ok)throw Error(reply.error||tr("握手失败","Handshake failed"));
+        const info=reply.result;
+        if(info.runtime.path!==runtime.path||info.runtime.source!==runtime.source)throw Error(tr("运行路径已改变，请刷新。","Worker path changed. Refresh the page."));
+        result.replaceChildren(el("p",{class:"ob-inline"},
+          badge("ready",tr("握手通过","Handshake verified")),
+          el("strong",{},"Kun "+info.engineVersion+" · JSONL "+info.protocolVersion),
+          badge(info.diagnosticProvider?"ready":"unavailable",info.diagnosticProvider?tr("支持轨迹诊断","Trace diagnostics supported"):tr("缺少轨迹诊断能力","Trace diagnostics unavailable")),
+          badge(info.checkpoint?"ready":"unavailable",info.checkpoint?tr("支持检查点","Checkpoints supported"):tr("缺少检查点能力","Checkpoints unavailable"))));
+      }catch(e){if(!c.closed)result.replaceChildren(el("p",{class:"ob-error"},e.message));}
+    },"quiet",{id:"onboarding-worker-check"});
+    return card(tr("Kun 运行环境","Kun runtime"),
+      el("div",{class:"ob-inline"},badge(runtime.installed?"ready":"unavailable",runtime.installed?tr("已找到程序","Executable found"):tr("未找到可执行程序","Executable missing")),
+        el("strong",{},labels[runtime.source]||runtime.source),
+        el("span",{},tr("要求协议","Required protocol")+" JSONL "+runtime.expectedProtocol)),
+      el("code",{id:"onboarding-worker-path",class:"ob-worker-path"},runtime.path),
+      note("检查当前生效的程序，只执行协议握手。不会保存草稿或调用模型。","Checks the active executable with a handshake only. No draft is saved and no model is called."),
+      el("div",{class:"ob-actions"},check),result);
+  }
   function kun(c) {
+    const runtime=c.kun?.runtime;
+    if(runtime)c.main.append(workerStatus(c,runtime));
     if(c.kun?.ready&&savedModelMatches(c))c.main.append(el("div",{class:"ob-notice",role:"status"},tr("Kun 维护助手已通过 worker 协议、模型推理与工具调用检查。","The Kun maintenance assistant passed worker protocol, inference and tool-call checks.")));
     const endpoint=el("input",{id:"onboarding-endpoint",value:c.endpoint,placeholder:"http://127.0.0.1:8000/v1",autocomplete:"url"});
     const model=el("input",{id:"onboarding-model",value:c.model,placeholder:tr("服务返回的模型 ID","Model ID returned by the service"),list:"onboarding-models"});
     const key=el("input",{id:"onboarding-key-env",value:c.keyEnv,placeholder:"OPENAI_API_KEY",autocomplete:"off"});
     const kunPath=el("input",{id:"onboarding-kun-path",value:c.kunPath,placeholder:tr("RunDesk 同目录的 kun，或填写绝对路径","Adjacent kun executable, or an absolute path")});
+    if(runtime?.source==="cli")kunPath.readOnly=true;
+    const useBundled=runtime?.bundledPath&&runtime.source!=="cli"?action(c,tr("填入随包路径","Use bundled path"),async()=>{
+      c.kunPath=kunPath.value=runtime.bundledPath;saveDraft(c);
+      results.replaceChildren(note("路径已填入，请保存后检查 worker。","Path filled in. Save it before checking the worker."));
+    },"quiet",{id:"onboarding-worker-bundled"}):null;
     const bind=(node,key)=>node.oninput=()=>{c[key]=node.value.trim();if(key!=="kunPath"){results.replaceChildren(note("连接草稿已修改，请重新测试后启用。","The connection draft changed. Test it again before enabling maintenance."));}saveDraft(c);};bind(endpoint,"endpoint");bind(model,"model");bind(key,"keyEnv");bind(kunPath,"kunPath");
     const results=el("div",{id:"onboarding-model-result",role:"status"});
     const test=action(c,tr("测试并启用 Kun","Test and enable Kun"),async()=>{
@@ -167,16 +200,16 @@ window.RunDeskOnboarding = (() => {
       c.modelTest=tested;c.modelTestKey=key;await saveKun(c);render(c);
       if(!c.modelTest.inferenceOK||!c.modelTest.toolsOK)c.error.textContent=c.modelTest.error||tr("模型需要同时通过推理与工具调用测试。","The model must pass both inference and tool-call tests.");
     },"primary",{id:"onboarding-enable-kun"});
-    const config=card(tr("Kun 维护模型连接","Kun maintenance model connection"),el("div",{class:"ob-grid"},el("label",{class:"ob-wide"},tr("Chat Completions API 地址","Chat Completions API base URL"),endpoint),el("label",{},tr("模型","Model"),model),el("label",{},tr("密钥环境变量名（可留空）","Credential environment variable (optional)"),key)),el("datalist",{id:"onboarding-models"},...(c.discovery?.services||[]).flatMap(value=>(value.models||[]).map(item=>el("option",{value:item.id})))),note("地址与环境变量属于服务器。无需认证可留空；需要密钥时，填写已在 RunDesk 服务进程中设置的变量名。","Addresses and environment variables belong to the server. Leave the credential field empty for unauthenticated services; otherwise enter a variable already set for the RunDesk process."),el("details",{},el("summary",{},tr("Kun 可执行文件","Kun executable")),el("label",{},tr("服务器上的 Kun 路径","Kun path on the server"),kunPath),note("将与你当前 RunDesk 兼容的独立 Kun 程序放在 RunDesk 同目录，或在这里指定路径。缺少程序时仍可保存模型配置。","Place a compatible standalone Kun executable next to RunDesk, or specify its path here. The model configuration can be saved before the executable is available.")),el("div",{class:"ob-actions"},test,action(c,tr("探测此服务的模型列表","Discover models at this address"),()=>scan(c,c.endpoint)),action(c,tr("保存配置草稿","Save configuration draft"),async()=>{await saveKun(c);render(c);})),results);
+    const config=card(tr("Kun 维护模型连接","Kun maintenance model connection"),el("div",{class:"ob-grid"},el("label",{class:"ob-wide"},tr("Chat Completions API 地址","Chat Completions API base URL"),endpoint),el("label",{},tr("模型","Model"),model),el("label",{},tr("密钥环境变量名（可留空）","Credential environment variable (optional)"),key)),el("datalist",{id:"onboarding-models"},...(c.discovery?.services||[]).flatMap(value=>(value.models||[]).map(item=>el("option",{value:item.id})))),note("地址与环境变量属于服务器。无需认证可留空；需要密钥时，填写已在 RunDesk 服务进程中设置的变量名。","Addresses and environment variables belong to the server. Leave the credential field empty for unauthenticated services; otherwise enter a variable already set for the RunDesk process."),el("details",{},el("summary",{},tr("Kun 可执行文件","Kun executable")),el("label",{},tr("服务器上的 Kun 路径","Kun path on the server"),kunPath),useBundled,runtime?.source==="cli"?note("启动参数 --kun 已指定程序。更换路径需修改该参数并重启。","The --kun flag sets this path. Change it and restart to switch workers."):note("完整安装包已包含 Kun。可改用兼容的外部程序，保存时会验证握手。","Full packages include Kun. You can select a compatible external executable. Saving checks the handshake.")),el("div",{class:"ob-actions"},test,action(c,tr("探测此服务的模型列表","Discover models at this address"),()=>scan(c,c.endpoint)),action(c,tr("保存配置草稿","Save configuration draft"),async()=>{await saveKun(c);render(c);})),results);
     const checked=modelEvidence(c);if(checked){const v=checked;results.append(el("p",{class:"ob-inline"},badge(v.inferenceOK?"ready":"failed",tr("模型推理","Inference")),badge(v.toolsOK?"ready":"failed",tr("工具调用","Tool calls"))),v.error?el("p",{class:"ob-error"},v.error):null);}
-    const stateCard=card(tr("已保存的 Kun 维护状态","Saved Kun maintenance status"),el("div",{class:"ob-inline"},badge(c.kun?.ready?"ready":c.kun?.available?"idle":"unavailable",c.kun?.ready?tr("可以执行修复","Ready for repairs"):c.kun?.available?tr("模型尚未通过完整测试","Model checks incomplete"):tr("Kun worker 尚不可用","Kun worker unavailable"))),note("此配置仅供 Kun 初始化、安装修复和内部维护使用。日常会话与应用使用 Codex，模型服务在 Codex 设置中配置。","This configuration serves Kun initialization, installation repair and internal maintenance. Everyday conversations and applications use Codex, whose provider is configured separately."));
+    const stateCard=card(tr("已保存的 Kun 维护状态","Saved Kun maintenance status"),el("div",{class:"ob-inline"},badge(c.kun?.ready?"ready":c.kun?.available?"idle":"unavailable",c.kun?.ready?tr("可以执行修复","Ready for repairs"):c.kun?.available?tr("模型尚未通过完整测试","Model checks incomplete"):c.kun?.configured?tr("需重新验证 worker","Verify worker again"):tr("尚未配置维护模型","Maintenance model not configured"))),note("此配置仅供 Kun 初始化、安装修复和内部维护使用。日常会话与应用使用 Codex，模型服务在 Codex 设置中配置。","This configuration serves Kun initialization, installation repair and internal maintenance. Everyday conversations and applications use Codex, whose provider is configured separately."));
     if(c.kun?.error)stateCard.append(el("p",{class:"ob-error"},c.kun.error));
-    if(c.kun?.worker)stateCard.append(note("已连接 worker：","Connected worker: "),el("code",{},[c.kun.worker.engineVersion,"protocol "+c.kun.worker.protocolVersion].filter(Boolean).join(" · ")));
+    if(c.kun?.available&&c.kun.worker?.engineVersion)stateCard.append(note("上次保存时已验证","Verified at last save"),el("code",{},[c.kun.worker.engineVersion,"protocol "+c.kun.worker.protocolVersion].filter(Boolean).join(" · ")));
     c.main.append(config,stateCard);
   }
   async function saveKun(c) {
     c.kun=await api("/setup/kun",{method:"POST",body:{endpoint:c.endpoint,model:c.model,apiKeyEnv:c.keyEnv,kunPath:c.kunPath,...(c.kun?.revision!=null?{expectedRevision:c.kun.revision}:{})}});
-    c.kunPath=c.kun.kunPath||c.kunPath;saveDraft(c);updateSteps(c);
+    c.kunPath=c.kun.runtime?.path||c.kun.kunPath||c.kunPath;saveDraft(c);updateSteps(c);
   }
   function codex(c) {
     header(c,"配置和安装 Codex","Configure and install Codex","自动发现已有安装；需要安装时，下载指定版本到 RunDesk 自己的目录。原生安装不要求预先安装 Node.js 或 npm。","Reuse a discovered installation, or download an exact release into RunDesk's own directory. Native installation does not require Node.js or npm.");
@@ -844,7 +877,7 @@ window.RunDeskOnboarding = (() => {
     if(c.closed)return;
     if(results[0].status==="fulfilled"){
       c.kun=results[0].value;
-      if(!c.endpoint)c.endpoint=c.kun.endpoint||"";if(!c.model)c.model=c.kun.model||"";if(!c.keyEnv)c.keyEnv=c.kun.apiKeyEnv||"";if(!c.kunPath)c.kunPath=c.kun.kunPath||"";
+      if(!c.endpoint)c.endpoint=c.kun.endpoint||"";if(!c.model)c.model=c.kun.model||"";if(!c.keyEnv)c.keyEnv=c.kun.apiKeyEnv||"";if(!c.kunPath||c.kun.runtime?.source==="cli"||c.kunPath===c.kun.kunPath)c.kunPath=c.kun.runtime?.path||c.kun.kunPath||"";
     }
     if(results[1].status==="fulfilled")c.installJobs=results[1].value.items||[];
     if(results[2].status==="fulfilled")c.repairs=[...(results[2].value.items||[]),...c.repairs.filter(value=>value.sourceBuildId)];

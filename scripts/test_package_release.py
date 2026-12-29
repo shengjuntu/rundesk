@@ -56,9 +56,13 @@ class ReleasePackageTests(unittest.TestCase):
         licenses = self.source / "LICENSES"
         licenses.mkdir()
         (licenses / "upstream-MIT.txt").write_text("Upstream license fixture\n")
-        sdk = self.source / "third_party/kun-sdk"
+        sdk = self.source / "kun/sdk"
         sdk.mkdir(parents=True)
         (sdk / "LICENSE").write_text("Kun SDK license fixture\n")
+        upstream = self.source / "kun/LICENSES"
+        upstream.mkdir()
+        for name in ("LICENSE", "THIRD_PARTY_NOTICES.md", "LICENSES/PiG-MIT.txt", "LICENSES/Pi-MIT.txt"):
+            (self.source / "kun" / name).write_text("Kun " + name)
         self.binary = executable(self.base / "rundesk-input")
         self.output = self.base / "portable folder"
 
@@ -88,7 +92,7 @@ class ReleasePackageTests(unittest.TestCase):
             self.assertIn(name, manifest["files"])
         self.assertEqual((self.output / "LICENSE").read_bytes(), (self.source / "LICENSE").read_bytes())
         self.assertEqual((self.output / "THIRD_PARTY_NOTICES.md").read_bytes(), (self.source / "THIRD_PARTY_NOTICES.md").read_bytes())
-        self.assertEqual((self.output / "LICENSES/kun-sdk-LICENSE.txt").read_bytes(), (self.source / "third_party/kun-sdk/LICENSE").read_bytes())
+        self.assertEqual((self.output / "LICENSES/kun-sdk-LICENSE.txt").read_bytes(), (self.source / "kun/sdk/LICENSE").read_bytes())
         for name, meta in manifest["files"].items():
             data = (self.output / name).read_bytes()
             self.assertEqual(len(data), meta["bytes"])
@@ -146,12 +150,23 @@ class ReleasePackageTests(unittest.TestCase):
         result = self.stage(kun)
         self.assertEqual(result["platform"], "windows")
         self.assertTrue(result["kunIncluded"])
+        manifest = json.loads((self.output / "package-manifest.json").read_text())
+        self.assertEqual(manifest["kunWorker"], {"path": "kun.exe", "transport": "stdio-jsonl",
+                                                 "sha256": hashlib.sha256(kun.read_bytes()).hexdigest()})
+        for name in ("LICENSE", "THIRD_PARTY_NOTICES.md", "LICENSES/PiG-MIT.txt", "LICENSES/Pi-MIT.txt"):
+            self.assertEqual((self.output / "LICENSES/kun" / name).read_bytes(), (self.source / "kun" / name).read_bytes())
         self.assertTrue((self.output / "rundesk.exe").exists())
         self.assertEqual((self.output / "kun.exe").read_bytes(), kun.read_bytes())
         self.assertFalse((self.output / "start-rundesk.sh").exists())
         launcher = (self.output / "start-rundesk.cmd").read_bytes()
         self.assertIn(b'"%~dp0rundesk.exe" --data "%~dp0data" %*\r\n', launcher)
         self.assertIn(b"exit /b %errorlevel%\r\n", launcher)
+
+    def test_kun_requires_its_notices(self):
+        (self.source / "kun/LICENSES/PiG-MIT.txt").unlink()
+        with self.assertRaisesRegex(ValueError, "Missing Kun"):
+            self.stage(executable(self.base / "kun-input"))
+        self.assertFalse(self.output.exists())
 
     def test_mismatched_or_invalid_executables_fail_before_output(self):
         kun = executable(self.base / "kun-input", "windows")

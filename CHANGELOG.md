@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.87.0 — 2026-12-29
+
+- Added the Kun 0.17.0 worker source under `kun/`. The host and worker now build from the same checkout and share `kun/sdk`. Protocol 16 and existing session storage are unchanged.
+- Made dual-executable builds and portable packages the default. Preserved explicit external worker selection, standalone engine builds and host-only packaging.
+- Added `--check-kun` and a setup check for the effective worker. The UI distinguishes executable discovery, protocol handshake and model readiness.
+- Added integration tests for path selection, upgrades, isolated handshakes and a real worker using local model fixtures.
+
 ## 0.86.0 — 2026-12-29
 
 - Added read-only diagnosis for a selected run and host event boundary, including command failures, approvals, agent reports, service responses and missing evidence.

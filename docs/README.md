@@ -4,9 +4,9 @@
 
 RunDesk 的三个使命：为 Agent 落地提供调试工作台、连接领域应用与 Agent Harness、为 Harness 研究提供实验场。文档按完整任务组织；界面操作、对应契约与限制在同一专题查阅。
 
-运行中检查任务可先看[实时跟随、暂停与历史快照](TRACE.md#trace-live)，再看[复验步骤](VALIDATION.md)。
+了解宿主与 Kun 的进程边界可先看[运行架构](ARCHITECTURE.md#kun-runtime)。运行中检查任务可先看[实时跟随、暂停与历史快照](TRACE.md#trace-live)，再看[复验步骤](VALIDATION.md)。
 
-当前源码：**RunDesk 0.86.0 / 独立 Kun 0.17.0 / worker 协议 16**。新安装先进入[初始化](SETUP.md#首次初始化)；日常会话与应用由 Codex 执行，Kun 用于[内部维护](MAINTENANCE.md)与只读轨迹问答。配方声明引用的共享内容来自 `recipes/common/`，导出时物化为普通文件；操作见[下载源与配方文件](BUILD-SOURCES.md)及[升级说明](UPGRADING.md)。
+当前源码：**RunDesk 0.87.0 / 随包 Kun 0.17.0 / worker 协议 16**。新安装先进入[初始化](SETUP.md#首次初始化)；日常会话与应用由 Codex 执行，Kun 用于[内部维护](MAINTENANCE.md)与只读轨迹问答。配方声明引用的共享内容来自 `recipes/common/`，导出时物化为普通文件；操作见[下载源与配方文件](BUILD-SOURCES.md)及[升级说明](UPGRADING.md)。
 
 ## 1. Agent 落地与调试 / Agent debugging
 
@@ -45,7 +45,7 @@ RDCA `/api/v1` 与 UHP `/v1` 共用任务核心；平台定位和协议边界见
 
 | 任务 | 文档 |
 | --- | --- |
-| 理解 Kun 与宿主边界 | [Kun 导航](KUN.md)、[独立工程与 SDK](KUN-SEPARATION.md)、[核心工具](KUN-PIG-CORE.md) |
+| 理解 Kun 与宿主边界 | [Kun 导航](KUN.md)、[源码布局与 SDK](KUN-SEPARATION.md)、[核心工具](KUN-PIG-CORE.md) |
 | 试验循环策略与模块状态 | [Harness 组合与切换](KUN-HARNESS.md)、[离线记录实验](KUN-EXPERIMENTS.md) |
 | 从同一基线创建、假设和比较分支 | [分叉、假设与对照](KUN-FORKS.md) |
 | 固定输入、产物规则、评分与重复采样 | [评测完整指南](KUN-EVALUATION.md) |

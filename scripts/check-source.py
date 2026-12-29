@@ -17,7 +17,7 @@ import stat
 ROOT = Path(__file__).resolve().parents[1]
 LOCAL_ROOTS = {".git", "bin", "build", "dist", "data", ".cache", "coverage", "htmlcov"}
 CACHE_DIRS = {"__pycache__", "node_modules", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".next", ".parcel-cache"}
-PROTECTED_ROOTS = {"recipes", "config", "third_party", "internal"}
+PROTECTED_ROOTS = {"recipes", "config", "kun", "third_party", "internal"}
 TEMP_SUFFIXES = {".tmp", ".temp", ".bak", ".orig", ".rej", ".swp", ".swo"}
 NATIVE_SUFFIXES = {".exe", ".dll", ".so", ".dylib", ".o", ".a", ".class"}
 GENERATED_NAMES = {"package-manifest.json", "PACKAGE-INCOMPLETE.txt", "context.zip", "build.log", "image-id", "downloads.json"}
@@ -142,7 +142,7 @@ def inspect_source(root: Path, *, release: bool = False, verify_manifest: bool =
             name = relative.as_posix()
             parts = relative.parts
             protected = parts[0] in PROTECTED_ROOTS
-            if len(parts) == 1 and path.name in LOCAL_ROOTS:
+            if (len(parts) == 1 and path.name in LOCAL_ROOTS) or name == "kun/bin":
                 if release:
                     errors.append(f"{name}: local build/runtime/version-control output is not source")
                 else:

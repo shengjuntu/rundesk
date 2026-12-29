@@ -17,8 +17,8 @@ import (
 	"strings"
 	"time"
 
-	p "github.com/your-org/kun/sdk/protocol"
 	"github.com/shengjuntu/rundesk/internal/store"
+	p "github.com/your-org/kun/sdk/protocol"
 
 	dockertemplate "github.com/shengjuntu/rundesk/internal/dockertemplate"
 )
@@ -121,6 +121,8 @@ func (s *Server) setupRoutes(mux *http.ServeMux) {
 		var result any
 		var e error
 		switch p.Kind {
+		case "kun-worker":
+			result, e = m.kunWorker().Check(r.Context())
 		case "kun", "bash":
 			i, err := m.Instance(p.InstanceID)
 			if err != nil {

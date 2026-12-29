@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"log"
@@ -17,6 +18,7 @@ import (
 
 	"github.com/shengjuntu/rundesk/internal/app"
 	"github.com/shengjuntu/rundesk/internal/containerruntime"
+	"github.com/shengjuntu/rundesk/internal/kunworker"
 	"github.com/shengjuntu/rundesk/internal/servicelock"
 	"github.com/shengjuntu/rundesk/internal/tracequery"
 )
@@ -74,7 +76,8 @@ func run() error {
 	addr := flag.String("listen", "127.0.0.1:3210", "HTTP listen address")
 	data := flag.String("data", defaultDataDir(base), "persistent data directory; reuses a v0.1 codex-base database when present")
 	codex := flag.String("codex", "codex", "Codex executable")
-	kun := flag.String("kun", "", "Kun executable (default: sibling kun binary)")
+	kun := flag.String("kun", "", "Kun executable (overrides the saved path and bundled worker)")
+	checkKun := flag.Bool("check-kun", false, "verify bundled Kun or --kun by JSONL hello, without opening RunDesk data")
 	observe := flag.Bool("observe-http", false, "default HTTP capture preference for new Codex sessions; existing sessions keep their saved setting")
 	observeListen := flag.String("observe-listen", "127.0.0.1:0", "observation proxy listen address; use a reachable private interface for Docker")
 	observeAdvertise := flag.String("observe-advertise", "", "proxy origin reachable from Codex/Docker, e.g. http://host.docker.internal:3211")
@@ -85,6 +88,13 @@ func run() error {
 	if *version {
 		fmt.Println("RunDesk " + app.Version)
 		return nil
+	}
+	if *checkKun {
+		report, err := kunworker.Select(*kun, "", "").Check(context.Background())
+		if err != nil {
+			return err
+		}
+		return json.NewEncoder(os.Stdout).Encode(report)
 	}
 	if *demo {
 		*data = filepath.Join(*data, "demo")

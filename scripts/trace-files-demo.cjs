@@ -208,7 +208,7 @@ function setupExample(initial,graph){
       if(!out.exitCode&&!entry.contentTruncated)entry.repeatKey=args.command;
     }
     const observations=events.map(e=>({eventId:e.id,runId:'review',sessionId:sid,method:e.method,time:e.time,clock,kind:'event',native:{workerSequence:e.data.sequence}}));
-    const session={id:sid,workspaceId:'demo-workspace',runtimeKind:kind,title:'RunDesk v0.86.0 · 离线演示 · 模拟数据',observeHTTP:false};
+    const session={id:sid,workspaceId:'demo-workspace',runtimeKind:kind,title:'RunDesk v0.87.0 · 离线演示 · 模拟数据',observeHTTP:false};
     if(live){
       runs[0].question='核对同步进度，定位导出测试失败';
       runs[1].question='修正币种，重新导出并验证周报';
@@ -401,7 +401,7 @@ function html(initial='files',graph=false){
   const addon=initial==='agents'?'window.rdText=x=>x;\n'+files(['collaboration'],'js')+'\n':'';
   return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'+
     '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; connect-src \'none\'">'+
-    '<title>RunDesk 0.86.0 · ' +label+'演示</title><style>'+css+boardCSS+
+    '<title>RunDesk 0.87.0 · ' +label+'演示</title><style>'+css+boardCSS+
     '\n#demo-welcome{margin:10vh auto;max-width:560px;padding:24px}#demo-note{color:#ae3d42}.debug-workbench [hidden]{display:none!important}.debug-workbench .dialog-head{flex-wrap:wrap}#debug-inspector .debug-heading-actions{flex-wrap:wrap}.kun-embedded .kun-controls,.kun-embedded .kun-console,.kun-embedded .kun-diff,.kun-embedded [data-panel=console],.kun-embedded [data-panel=sources],.kun-embedded [data-panel=layers],.debug-run-execution{display:none!important}</style></head>'+
     '<body><main id="demo-welcome"><h1>RunDesk · '+label+'</h1><p>离线演示使用两组模拟记录。可检查制品追踪、活动流、命令终端、协作记录、文件变更、执行时间轴和来源事件。</p><button id="codex">Codex 示例</button> <button id="kun">Kun 示例</button></main>'+
     '<script>'+(js+'\n;'+addon).replace(/<\/script/gi,'<\\/script')+'\n;('+setupExample.toString()+')('+JSON.stringify(initial)+','+JSON.stringify(graph)+');</script></body></html>';

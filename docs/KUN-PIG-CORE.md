@@ -1,6 +1,6 @@
 # Kun 编程工具与执行边界
 
-Kun 是独立项目，通过轻量 SDK 和原生 JSONL 接入 RunDesk；版本与兼容规则见 [Kun 接口](KUN-SEPARATION.md)。这里说明七类编程工具、参数校验、Bash 和副作用边界；不声明完整 PiG 行为、配置、会话格式或扩展生态兼容。
+Kun 保留独立进程，通过轻量 SDK 和原生 JSONL 接入 RunDesk；版本与兼容规则见 [Kun 接口](KUN-SEPARATION.md)。这里说明七类编程工具、参数校验、Bash 和副作用边界；不声明完整 PiG 行为、配置、会话格式或扩展生态兼容。
 
 代码对照基线为 [MichaelKinsy/PiG](https://github.com/MichaelKinsy/PiG) 的 `827932db70e545b34c3f1d9c04f58a70eacd3b28`；逐文件来源与 MIT 许可见 [UPSTREAM](UPSTREAM.md)。SSE 实现和选取测试保留来源说明及许可。七类工具由 Kun 独立实现，行为参考与复制代码分别记载。独立项目和兼容规则见 [拆分说明](KUN-SEPARATION.md)。
 
@@ -20,7 +20,7 @@ Kun 是独立项目，通过轻量 SDK 和原生 JSONL 接入 RunDesk；版本�
 
 ## JSON Schema 支持范围
 
-实现位于独立 Kun 项目的 `internal/engine/schema.go`，无新运行依赖。默认按有界 JSON Schema 2020-12 子集处理；显式 `$schema` 只接受该 dialect。
+实现位于`kun/internal/engine/schema.go`，无新运行依赖。默认按有界 JSON Schema 2020-12 子集处理；显式 `$schema` 只接受该 dialect。
 
 - 类型：object、array、string、number、integer、boolean、null 及类型数组。
 - 对象：properties、required、additionalProperties、patternProperties、propertyNames、min/maxProperties、dependentRequired、dependentSchemas。

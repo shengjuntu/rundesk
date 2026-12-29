@@ -264,7 +264,7 @@ def verify_incomplete_package_rejected(binary, temp, report):
     fixture = temp / "incomplete-source"
     for name in ("recipes", "config", "LICENSES"):
         shutil.copytree(ROOT / name, fixture / name)
-    for name in ("LICENSE", "THIRD_PARTY_NOTICES.md", "internal/app/api_v1.go", "third_party/kun-sdk/LICENSE"):
+    for name in ("LICENSE", "THIRD_PARTY_NOTICES.md", "internal/app/api_v1.go", "kun/sdk/LICENSE"):
         destination = fixture / name
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / name, destination)
@@ -286,7 +286,7 @@ def verify_incomplete_package_rejected(binary, temp, report):
     report["checks"].append("packaging rejects missing declared shared sources before creating the destination")
 
 
-def exercise(binary, results, report):
+def exercise(binary, results, report, kun=None):
     token = secrets.token_hex(24)
     with tempfile.TemporaryDirectory(prefix="rundesk portable qa-") as directory:
         temp = Path(directory)
@@ -294,6 +294,8 @@ def exercise(binary, results, report):
         assert ROOT not in stage.parents
         verify_incomplete_package_rejected(binary, temp, report)
         command = [sys.executable, str(ROOT / "scripts/package-release.py"), "--binary", str(binary), "--output-dir", str(stage)]
+        if kun:
+            command.extend(["--kun", str(kun)])
         packaged = subprocess.run(command, text=True, capture_output=True)
         assert packaged.returncode == 0, packaged.stdout + packaged.stderr
         package = json.loads((stage / "package-manifest.json").read_text())
@@ -304,7 +306,19 @@ def exercise(binary, results, report):
             assert len(content) == metadata["bytes"] and sha256(content) == metadata["sha256"], name
         for name in ("LICENSE", "THIRD_PARTY_NOTICES.md", "LICENSES/Pi-MIT.txt", "LICENSES/PiG-MIT.txt"):
             assert (stage / name).read_bytes() == (ROOT / name).read_bytes(), name
-        assert (stage / "LICENSES/kun-sdk-LICENSE.txt").read_bytes() == (ROOT / "third_party/kun-sdk/LICENSE").read_bytes()
+        assert (stage / "LICENSES/kun-sdk-LICENSE.txt").read_bytes() == (ROOT / "kun/sdk/LICENSE").read_bytes()
+        assert package["kunIncluded"] == bool(kun)
+        if kun:
+            manifest = package["kunWorker"]
+            assert manifest["path"] == "kun" and manifest["sha256"] == sha256(kun.read_bytes())
+            assert (stage / "LICENSES/kun/LICENSE").read_bytes() == (ROOT / "kun/LICENSE").read_bytes()
+            result = subprocess.check_output([str(stage / "rundesk"), "--check-kun"], cwd=temp, text=True, timeout=16)
+            checked = json.loads(result)
+            assert checked["runtime"]["path"] == str((stage / "kun").resolve()) and checked["runtime"]["source"] == "bundled"
+            assert checked["protocolVersion"] == checked["runtime"]["expectedProtocol"]
+            assert checked["diagnosticProvider"] and checked["checkpoint"]
+            assert not (stage / "data").exists()
+            report["checks"].append("temporary bundled Kun handshake from a different directory without a model or existing RunDesk data")
         version = subprocess.check_output([str(stage / "rundesk"), "--version"], text=True).strip()
         assert version == "RunDesk " + package["sourceVersion"]
         report["version"] = package["sourceVersion"]
@@ -381,6 +395,7 @@ def exercise(binary, results, report):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
+    parser.add_argument("--kun", type=Path, help="Local Kun executable to package and handshake")
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--baseline", type=Path, help="compare all Go-exported files and modes with a prior exports.json")
     parser.add_argument("--allow-baseline-change", action="append", default=[], metavar="PROFILE:PATH",
@@ -390,9 +405,9 @@ def main():
     if results == ROOT or ROOT in results.parents:
         parser.error("results must be outside the source checkout")
     results.mkdir(parents=True, exist_ok=True)
-    report = {"passed": False, "checks": [], "scope": "Actual packaged native Go demo server outside the checkout; recipe metadata/export/import only. No real Docker, model or worker execution."}
+    report = {"passed": False, "checks": [], "scope": "Actual packaged native Go demo server outside the checkout; recipe metadata/export/import only. No real Docker or model execution. Optional real Kun hello only."}
     try:
-        exercise(args.binary.resolve(strict=True), results, report)
+        exercise(args.binary.resolve(strict=True), results, report, args.kun.resolve(strict=True) if args.kun else None)
         if args.baseline:
             previous = json.loads(args.baseline.read_text())["go"]
             assert set(previous) == PROFILES

@@ -41,4 +41,4 @@ RunDesk 的连接资源可分成稳定身份与凭据：稳定的 `connectionId`
 
 若原生协议以后提供独立于 `Config` 的传输覆盖，也可以由适配层使用该能力；这需要明确的能力检查，不能假设当前 SDK 已支持。上述方案都应先用真实外部 Kun 验证普通执行、取消、检查点恢复、跨宿主重启、Hybrid/Live 分叉和 Fast 守卫，再开启其 HTTP 代理能力。
 
-当前代码依据：`third_party/kun-sdk/protocol/{protocol,checkpoint,modules,fast}.go`、`internal/store/kun.go`、`internal/app/{kun_checkpoint,kun_fork,kun_case_runs,kun_compare,usage}.go`。
+当前代码依据：`kun/sdk/protocol/{protocol,checkpoint,modules,fast}.go`、`internal/store/kun.go`、`internal/app/{kun_checkpoint,kun_fork,kun_case_runs,kun_compare,usage}.go`。

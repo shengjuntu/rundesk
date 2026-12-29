@@ -28,6 +28,8 @@ body.rd-onboarding #shell { visibility:hidden; }
 .onboarding .ob-step small { font-size:11px;color:#8b94a7; }
 .onboarding .ob-sidebar-note { font-size:12px;line-height:1.8;color:#8a93a6;margin:30px 12px; }
 .onboarding .ob-main { min-width:0; }
+.onboarding .ob-worker-path { display:block;overflow-wrap:anywhere;white-space:normal;line-height:1.55;padding:9px 12px;border-radius:8px;background:#f4f6fb;margin-top:12px;color:#37445b; }
+.onboarding #onboarding-worker-result .ob-inline { margin:12px 0 0; }
 .onboarding .ob-eyebrow { font-size:10px;letter-spacing:1.8px;font-weight:600;color:#5268df;margin-bottom:10px; }
 .onboarding h1 { font-size:30px;letter-spacing:-.8px;line-height:1.3;margin:0 0 12px; }
 .onboarding .ob-lead { font-size:14px;line-height:1.8;color:#7b8597;margin-bottom:25px;max-width:650px; }

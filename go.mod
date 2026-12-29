@@ -21,4 +21,4 @@ require github.com/your-org/kun/sdk v0.17.0
 
 require github.com/pelletier/go-toml/v2 v2.2.4
 
-replace github.com/your-org/kun/sdk => ./third_party/kun-sdk
+replace github.com/your-org/kun/sdk => ./kun/sdk

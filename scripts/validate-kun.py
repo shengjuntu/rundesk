@@ -2,7 +2,7 @@
 """Run local Kun checks with durable logs and atomic, per-step receipts.
 
 Requires Python 3, the Go version from go.mod, Node, and a C compiler for race.
-Builds the RunDesk host only; --kun selects a separately built external engine.
+Builds the RunDesk host and Kun. Pass --kun to test a specific external worker.
 No remote model credentials are required; HTTP uses the local model fixture.
 """
 import argparse
@@ -32,16 +32,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--go", default="go", help="Go executable or absolute path")
     parser.add_argument("--kun", default=os.environ.get("RUNDESK_TEST_KUN", ""),
-                        help="external Kun executable (or RUNDESK_TEST_KUN); never built from this project")
-    parser.add_argument("--output", default="validation/kun", help="new output directory (never overwrite an existing run)")
-    parser.add_argument("--checks", default="build,go-test,go-vet,go-race,sdk-test,sdk-vet,windows,syntax,ui,http")
+                        help="optional worker override (or RUNDESK_TEST_KUN)")
+    parser.add_argument("--output", default="build/validation/kun", help="new output directory (never overwrite an existing run)")
+    parser.add_argument("--checks", default="build,engine,go-test,go-vet,go-race,sdk-test,sdk-vet,windows,syntax,ui,http")
     args = parser.parse_args()
     go = shutil.which(args.go)
     if not go:
         parser.error("Go not found; install the go.mod version or pass --go /path/to/go")
     version = re.search(r'const Version = "([^"]+)"', (ROOT / "internal/app/api_v1.go").read_text()).group(1)
     checks = args.checks.split(",")
-    known = ["build", "go-test", "go-vet", "go-race", "sdk-test", "sdk-vet", "windows", "syntax", "ui", "http"]
+    known = ["build", "engine", "go-test", "go-vet", "go-race", "sdk-test", "sdk-vet", "windows", "syntax", "ui", "http"]
     if not checks or any(c not in known for c in checks) or len(checks) != len(set(checks)):
         parser.error("--checks must contain unique names from " + ",".join(known))
     if "http" in checks and "build" not in checks:
@@ -58,8 +58,10 @@ def main():
             parser.error("external Kun --version failed: " + str(error))
         external = {"path": str(candidate), "sha256": hashlib.sha256(candidate.read_bytes()).hexdigest(),
                     "versionOutput": engine_version}
-    if any(c in checks for c in ("go-test", "go-race", "http")) and external is None:
-        parser.error("engine integration checks require --kun /absolute/path/to/kun (or RUNDESK_TEST_KUN)")
+    bundled = ROOT / "bin" / ("kun.exe" if os.name == "nt" else "kun")
+    worker = Path(external["path"]) if external else bundled
+    if "build" not in checks and any(c in checks for c in ("go-test", "go-race")) and not worker.is_file():
+        parser.error("integration checks need build, an existing bin/kun or --kun")
     host_binary = ROOT / "bin" / ("rundesk.exe" if os.name == "nt" else "rundesk")
     if "build" not in checks:
         host_binary = Path(os.environ.get("RUNDESK_TEST_HOST", str(host_binary))).expanduser().resolve()
@@ -70,11 +72,10 @@ def main():
     env = os.environ.copy()
     env.setdefault("GOMAXPROCS", "4")
     env["RUNDESK_TEST_HOST"] = str(host_binary)
-    if external:
-        env["RUNDESK_TEST_KUN"] = external["path"]
+    env["RUNDESK_TEST_KUN"] = str(worker)
     sources = sorted([ROOT / "go.mod", ROOT / "go.sum", ROOT / "Makefile"] +
-                     [p for folder in ("cmd", "internal", "scripts", "third_party/kun-sdk") for p in (ROOT / folder).rglob("*")
-                      if p.is_file() and "__pycache__" not in p.parts])
+                     [p for folder in ("cmd", "internal", "scripts", "kun") for p in (ROOT / folder).rglob("*")
+                      if p.is_file() and "__pycache__" not in p.parts and "bin" not in p.relative_to(ROOT).parts])
     fingerprint = hashlib.sha256()
     for p in sources:
         fingerprint.update(p.relative_to(ROOT).as_posix().encode() + b"\0" + p.read_bytes() + b"\0")
@@ -129,13 +130,22 @@ def main():
         "go-test": ([[go, "test", "./...", "-count=1", "-timeout=300s"]], 420, {}),
         "go-vet": ([[go, "vet", "./..."]], 180, {}),
         "go-race": ([[go, "test", "-race", "./internal/app", "./internal/store", "-run", "TestSetup|TestKunEvaluation|TestKunCompar|TestKunHypothesis|TestKunTaskSet|TestKunCase|TestKunBenchmark|TestKunSkill|TestKunArtifact|TestKunFixture|TestBash|TestCoding|TestFast", "-count=1", "-timeout=180s"]], 300, {}),
-        "sdk-test": ([[go, "-C", "third_party/kun-sdk", "test", "./...", "-count=1", "-timeout=180s"]], 240, {}),
-        "sdk-vet": ([[go, "-C", "third_party/kun-sdk", "vet", "./..."]], 180, {}),
-        "build": ([[go, "build", "-buildvcs=false", "-trimpath", "-o", str(host_binary), "./cmd/rundesk"]], 180, {"CGO_ENABLED": "0"}),
-        "windows": ([[go, "build", "-buildvcs=false", "-trimpath", "-o", "bin/rundesk-windows-amd64.exe", "./cmd/rundesk"]], 180, {"GOOS": "windows", "GOARCH": "amd64", "CGO_ENABLED": "0"}),
+        "sdk-test": ([[go, "-C", "kun/sdk", "test", "./...", "-count=1", "-timeout=180s"]], 240, {}),
+        "sdk-vet": ([[go, "-C", "kun/sdk", "vet", "./..."]], 180, {}),
+        "engine": ([[go, "-C", "kun", "test", "./...", "-count=1"], [go, "-C", "kun", "vet", "./..."]], 240, {}),
+        "build": ([[go, "build", "-buildvcs=false", "-trimpath", "-o", str(host_binary), "./cmd/rundesk"],
+                   [go, "-C", "kun", "build", "-buildvcs=false", "-trimpath", "-o", str(bundled), "./cmd/kun"],
+                   [str(host_binary), "--check-kun"]] +
+                   ([[str(host_binary), "--check-kun", "--kun", str(worker)]] if external else []), 240, {"CGO_ENABLED": "0"}),
+        "windows": ([[go, "build", "-buildvcs=false", "-trimpath", "-o", "bin/windows-amd64/rundesk.exe", "./cmd/rundesk"],
+                     [go, "-C", "kun", "build", "-buildvcs=false", "-trimpath", "-o", "../bin/windows-amd64/kun.exe", "./cmd/kun"]],
+                    240, {"GOOS": "windows", "GOARCH": "amd64", "CGO_ENABLED": "0"}),
         "syntax": ([["node", "--check", str(p.relative_to(ROOT))] for folder in ("internal/web", "scripts") for p in sorted((ROOT / folder).rglob("*")) if p.suffix in (".js", ".cjs")], 30, {}),
         "ui": ([["node", "scripts/" + script] for script in UI], 60, {}),
-        "http": ([["node", "scripts/kun-coding-http-test.cjs"], ["node", "scripts/kun-evaluation-http-test.cjs"], ["node", "scripts/kun-k4-http-test.cjs"], ["node", "scripts/kun-fixtures-http-test.cjs"]], 120, {}),
+        # Current host policy admits Kun through maintenance and diagnostics.
+        # Older daily-Kun HTTP fixtures remain for historical versions only.
+        "http": ([["node", "scripts/kun-bundled-host-test.cjs", str(host_binary)],
+                  [go, "test", "./internal/app", "-run", "Test(BundledKun|KunDiagnosisFailedStepCitation|KunDiagnosticSourceRemainsPausedAndFrozen|SetupRepairRealKunManagedInstallAndExperience|BuildAssistantRealKunRepairPackImportBuildAndEvidence|KunMCPWorkerApprovalScopesAndFrozenConfig)", "-count=1"]], 180, {}),
     }
     save()
     try:
@@ -147,6 +157,8 @@ def main():
                 save()
                 continue
             run(name, *commands[name])
+            if name == "build" and report["checks"][-1]["status"] == "passed":
+                report["bundledKun"] = {"path": str(bundled), "sha256": hashlib.sha256(bundled.read_bytes()).hexdigest()}
     except KeyboardInterrupt:
         report["status"] = "interrupted"
     finally:

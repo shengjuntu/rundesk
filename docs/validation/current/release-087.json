@@ -1,12 +1,24 @@
 {
-  "version": "0.86.0",
+  "version": "0.87.0",
   "date": "2026-12-29",
   "status": "passed",
-  "scope": "Read-only trace diagnosis, evidence and timing coverage, isolated host, external Kun 0.17.0, local model fixtures and browser regression checks. No production service or provider qualification.",
+  "scope": "Build RunDesk and Kun from the same checkout. Check separate processes, a shared SDK, host admission, event history and packaging on Linux.",
   "productionReadiness": "not assessed",
   "baseline": {
-    "version": "0.85.0",
-    "sourceSha256": "aaf22181e2435c21aec144d37076c7f3b66a3fad3cb95849f54c39d616350084"
+    "version": "0.86.0",
+    "commit": "7c9a404ad38c569639936f853c60884b99f0240d",
+    "sourceSha256": "882b800984dbc16538ccd1e26c43c74e8c4fd67f8fb2d5edbab3433c15945142"
+  },
+  "kun": {
+    "version": "0.17.0",
+    "protocol": 16,
+    "sourceManifestSha256": "6380b5c4b5b69ef7828843fe6dc9d3665e39b3b869af0575cf7463159e6cad42",
+    "sharedSDK": "kun/sdk",
+    "unchangedSources": [
+      "cmd",
+      "internal",
+      "sdk"
+    ]
   },
   "environment": {
     "host": "Linux amd64",
@@ -18,47 +30,46 @@
   },
   "checks": [
     {
-      "id": "go test -json ./...",
+      "id": "Go tests and subtests",
       "status": "passed",
-      "testAndSubtestPasses": 1314,
-      "skipped": [
-        "TestLiveOfficialValidationAndResultProtocol",
-        "TestLivePublicSearch",
-        "TestLiveImmutableDownloads",
-        "TestSkillCenterLiveSkillSpector",
-        "TestSkillDiagnosticCanaryMatchesRealSkillUpValidation",
-        "TestSkillDiagnosticLiveSkillSpector"
-      ],
+      "perModule": {
+        "host": {
+          "passed": 1317,
+          "skipped": [
+            "TestLivePublicSearch",
+            "TestLiveImmutableDownloads",
+            "TestLiveOfficialValidationAndResultProtocol",
+            "TestSkillCenterLiveSkillSpector",
+            "TestSkillDiagnosticCanaryMatchesRealSkillUpValidation",
+            "TestSkillDiagnosticLiveSkillSpector"
+          ]
+        },
+        "kun": {
+          "passed": 172,
+          "skipped": []
+        },
+        "sdk": {
+          "passed": 43,
+          "skipped": []
+        }
+      },
       "failures": 0
     },
     {
-      "id": "diagnosis and snapshot queries",
+      "id": "Go dependencies, vet and race detection",
       "status": "passed",
-      "scope": "Failed commands and later successful exits, timeouts, partial collaboration and approvals, HTTP status and cutoff, same-clock overlap and uncovered time, query bounds, member isolation and read-only MCP schemas."
+      "scope": "All three modules passed go mod verify and go vet. Ran go test -race for Kun, the SDK and the host selection package internal/kunworker. Verified host imports only the Kun SDK. No RunDesk imports in the worker."
     },
     {
-      "id": "independent Kun worker",
+      "id": "isolated worker",
       "status": "passed",
-      "scope": "External Kun 0.17.0 with scripted local model. Checked failed-step citations, pending proposals, frozen source events, original pause state and review lifecycle. The external executable is not packaged."
-    },
-    {
-      "id": "Go dependencies, vet and SDK",
-      "status": "passed",
-      "commands": [
-        "go mod verify",
-        "go vet ./...",
-        "(cd third_party/kun-sdk && go test ./... && go vet ./...)"
-      ]
-    },
-    {
-      "id": "host",
-      "status": "passed",
-      "scope": "Linux packaged --demo executable with loopback HTTP and temporary SQLite. Checked failure classification, event IDs, exact terminal target and unsent question. Automatic tracking, pause across run completion, in-progress output, resume and tail selection across four turns and 28 commands. Artifact and collaboration regressions. Reopened disposable 0.83.0, 0.84.0 and 0.85.0 sessions under 0.86.0, checked actual event IDs, cutoff and SHA-256."
+      "scope": "Used make test-kun and a standalone host with an external 0.17.0 worker. Tested the bundled worker with scripted loopback HTTP models for diagnostic citations and review, frozen source events, managed installation, build assistance and MCP approval."
     },
     {
       "id": "Node and Chromium",
       "status": "passed",
       "scripts": [
+        "scripts/kun-bundled-host-test.cjs",
         "scripts/kun-compare-test.cjs",
         "scripts/kun-evaluation-test.cjs",
         "scripts/kun-harness-test.cjs",
@@ -67,6 +78,7 @@
         "scripts/kun-k4-ui-test.cjs",
         "scripts/kun-live-ui-test.cjs",
         "scripts/kun-panels-test.cjs",
+        "scripts/setup-runtime-test.cjs",
         "scripts/trace-activity-test.cjs",
         "scripts/trace-agents-host-test.cjs",
         "scripts/trace-agents-test.cjs",
@@ -88,7 +100,7 @@
         "scripts/trace-topology-ui-test.cjs",
         "scripts/unified-debug-ui-test.cjs"
       ],
-      "scope": "Diagnostic timing, evidence, terminal and timeline jumps, unsent follow-up drafts, live and frozen views, read-only offline HTML, two runs, zero and sparse history, invalid IDs, delayed responses, fallback polling, visibility, backoff, manual refresh and teardown. Layout at 320, 390, 720 and 1280 px. Regression coverage for artifact views, command terminal, collaboration, file, playback, timeline, reader and Kun UI."
+      "scope": "Checked the real packaged worker and UI at desktop and mobile widths, setup-only handshake, invalid override, no model request, and diagnostic links. Reopened disposable sessions from 0.83.0, 0.84.0, 0.85.0 and 0.86.0 with the 0.87.0 package. Verified history, cutoff and artifacts."
     },
     {
       "id": "Python source and packaging checks",
@@ -96,14 +108,16 @@
       "commands": [
         "python3 -B scripts/test_source_hygiene.py",
         "python3 -B scripts/test_package_release.py",
-        "python3 -B scripts/update-i18n.py --check"
+        "python3 -B scripts/update-i18n.py --check",
+        "python3 -B scripts/validate-kun.py --checks build,engine,sdk-test,sdk-vet,syntax,http"
       ]
     },
     {
-      "id": "native Linux portable package",
+      "id": "Linux portable package",
       "status": "passed",
       "checks": [
         "packaging rejects missing declared shared sources before creating the destination",
+        "temporary bundled Kun handshake from a different directory without a model or existing RunDesk data",
         "staged native executable, all resource hashes, preserved license notices and source version agree",
         "all six recipe exports work without examples, source ancestry, Python, Node or Docker on PATH",
         "generic template export reads packaged external resources",
@@ -118,17 +132,16 @@
     {
       "id": "Windows amd64",
       "status": "passed",
-      "scope": "Cross-compiled Windows executable and checked PE target, manifest, resources and embedded web files. Not run on Windows."
+      "scope": "Cross-compiled both PE executables and checked package manifest, notices, file hashes and embedded UI. Not executed on Windows."
     }
   ],
   "sha256": {
-    "RunDesk-v0.86.0-diagnosis-demo.html": "b114555ce867cabdc2c7e6530f139024fcde3ba264108a8f9ef8eafd77644673",
-    "rundesk-v0.86.0-linux-amd64.zip": "138b45bff390b35ccecc07866d5be780cc9d7d1cf7662b6bd3205fbc955eda5e",
-    "rundesk-v0.86.0-windows-amd64.zip": "e9184fdf0f3df5c9267f6113553b997683ea595a79d9a816196046f1c2aab084"
+    "rundesk-v0.87.0-linux-amd64.zip": "7c35aef6bb825b8b0028af0006e9996a625eea6e382ddec779d7c65a6c562cbe",
+    "rundesk-v0.87.0-windows-amd64.zip": "d2ba7e28891eaab1524cc5199dd3db9b47f96f66ab987591257a2a2d9bd7c2ab"
   },
   "notRun": [
-    "Real Codex integration",
-    "Live external models, Gitea, A2A endpoints and Docker image builds",
+    "Real Codex or remote model providers",
+    "Production Docker image builds",
     "Windows execution",
     "Deployment or changes to existing user data"
   ]

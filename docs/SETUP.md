@@ -1,6 +1,6 @@
 # 启动与部署
 
-当前组合：RunDesk 0.72.0、独立 Kun 0.17.0、worker 协议 16。两者独立构建、以独立程序运行，也可在可运行包中一起分发；接口和旧版本兼容规则见 [Kun 拆分](KUN-SEPARATION.md)。
+RunDesk 0.87.0 完整包默认附带 Kun 0.17.0，使用 worker 协议 16。启动 RunDesk 即可，无需常驻 Kun 服务。
 
 ## 可运行包
 
@@ -8,7 +8,7 @@
 
 ```text
 rundesk / rundesk.exe
-kun / kun.exe（可选）
+kun / kun.exe（完整包随附）
 recipes/
 config/
 LICENSE
@@ -50,26 +50,27 @@ Windows 双击 `start-rundesk.cmd`。启动脚本以自身目录为基准使用 
 
 ## 从源码构建
 
-安装 Go 1.25.12 或兼容版本，在 RunDesk 目录执行 `make build`，只生成 `bin/rundesk`。在独立 Kun 目录执行 `make build`，或 `go build -buildvcs=false -trimpath -o bin/kun ./cmd/kun`。使用 Kun 不需要 Node.js、npm 或 Codex；前端已嵌入 RunDesk。宿主只通过附带的轻量 SDK 编译，不需要相邻 Kun 源码目录或公开模块仓库。
+安装 Go 1.25.12 或兼容版本。在仓库根目录执行 `make build`，生成 `bin/rundesk` 和 `bin/kun`。前端已嵌入宿主。Kun 不依赖 Node.js、npm 或 Codex。
 
 Windows PowerShell：
 
 ```powershell
 $env:CGO_ENABLED = "0"
 go build -buildvcs=false -trimpath -o bin/rundesk.exe ./cmd/rundesk
-# 切换到独立 Kun 项目目录后构建
-go build -buildvcs=false -trimpath -o bin/kun.exe ./cmd/kun
-# 回到 RunDesk 项目目录
-.\bin\rundesk.exe --data .\data --kun C:\absolute\path\to\kun\bin\kun.exe
+# 从同一仓库构建 worker
+go -C kun build -buildvcs=false -trimpath -o ../bin/kun.exe ./cmd/kun
+.\bin\rundesk.exe --check-kun
+.\bin\rundesk.exe --data .\data
 ```
 
 Linux/macOS：
 
 ```bash
-./bin/rundesk --data ./data --kun /absolute/path/to/kun/bin/kun
+./bin/rundesk --check-kun
+./bin/rundesk --data ./data
 ```
 
-默认 http://127.0.0.1:3210。`--kun /absolute/path/to/kun` 指定 worker；否则在 RunDesk 可执行文件旁查找。路径属于服务器。缺少或协议不兼容时明确报错，不改用 Codex。`--data` 在启动时确定，向导不迁移数据。已有 Kun 执行目录不需要搬迁；替换二进制前先停止相关执行，保持原数据目录。
+默认 http://127.0.0.1:3210。启动时优先使用 `--kun`，其次使用已保存的路径，默认使用服务器上宿主旁的程序。初始化页“检查当前 worker”使用当前实际选择。程序缺失或协议不兼容时，先修复路径并重新保存。保留原 `--data`，更换二进制前停止相关执行。
 
 ## 从源码生成部署目录
 
@@ -77,16 +78,17 @@ Linux/macOS：
 
 ```bash
 make package PACKAGE_DIR=../rundesk-portable
-# 需要同时提供独立 Kun 时：
-make package PACKAGE_DIR=../rundesk-with-kun KUN_BINARY=/absolute/path/to/kun
+# 只需要宿主或需要交叉构建 Windows 时
+make package-host PACKAGE_DIR=../rundesk-host
+make package-windows WINDOWS_PACKAGE_DIR=../rundesk-windows
 ```
 
-目标必须在源码目录之外且尚不存在。目录中包含本机程序、`recipes/`、`config/`、对应平台的启动文件及说明；Kun 仅在明确提供时加入。启动脚本以自身目录定位资源和默认 `data/`，运行时不需要 Python、Node 或 npm。
+目标必须在源码目录之外且尚不存在。完整包包含两个程序、配方、配置、启动文件及许可证。可用 `KUN_BINARY=/absolute/path/to/kun` 替换本机打包时使用的 worker。请在目标机运行握手检查。
 
 已有跨平台二进制可直接交给打包脚本；它按可执行文件头选择 Linux 或 Windows 启动文件，不执行跨平台程序：
 
 ```bash
-python3 scripts/package-release.py --binary ./bin/rundesk.exe --output-dir ../rundesk-windows
+python3 scripts/package-release.py --binary ./bin/windows-amd64/rundesk.exe --kun ./bin/windows-amd64/kun.exe --output-dir ../rundesk-windows
 ```
 
 应核对所提供程序的 `--version` 与本次来源一致，并在目标平台验收。移出源码树后检查启动、配方读取、上下文导出和配置保存，避免当前工作目录的后备查找掩盖资源漏包。

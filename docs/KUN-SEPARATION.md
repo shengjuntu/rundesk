@@ -1,6 +1,6 @@
-# Kun 独立工程与 RunDesk 接口
+# Kun 源码与进程边界
 
-当前配套版本为 **RunDesk 0.72.0、Kun 0.17.0、轻量 SDK 0.17.0、JSONL 协议 16**。Kun 自 0.49.4 起拆分为独立项目；本源码只分发 RunDesk 宿主和轻量 SDK。
+当前组合为 **RunDesk 0.87.0、Kun 0.17.0、SDK 0.17.0、JSONL 协议 16**。v0.87.0 将此前独立分发的 Kun 源码纳入同一仓库。进程通信和已有执行数据格式保持不变。参见[运行架构](ARCHITECTURE.md#kun-runtime)。
 
 ## 职责与依赖
 
@@ -11,30 +11,27 @@
 | RunDesk | 用户、应用、项目、会话、队列、工作区、凭据、宿主事件投影、统一调试工作台 |
 | 诊断桥 | RunDesk 固定来源快照和查询语义，通过现有 `__trace_mcp` 提供只读证据 |
 
-RunDesk 不再保留或构建 Kun 内核。`third_party/kun-sdk` 是明确版本的 SDK 快照，`go.mod` 通过本地 `replace` 引用；这里不包含引擎实现。Kun 同样不导入 RunDesk 代码或读取其数据库格式。`github.com/your-org/kun` 及 SDK 路径是未发布的命名占位，本包可独立本地构建，不要求先创建公开仓库。
+仓库根目录是宿主 Go 模块。`kun/` 是可单独构建的引擎模块。`kun/sdk/` 是双方共享的唯一协议、进程客户端和校验模块。保留现有模块名以兼容已有导入路径，两个 `go.mod` 都指向仓库内的 SDK。新增协议字段时修改此处，并复验两端。独立引擎的原始说明与来源见 [Kun](../kun/README.md)。
 
 ## 构建与启动
 
-分别在两个项目目录执行：
-
 ```bash
-# Kun 项目
-CGO_ENABLED=0 go build -buildvcs=false -trimpath -o bin/kun ./cmd/kun
-
-# RunDesk 项目
 make build
-./bin/rundesk --data ./data --kun /absolute/path/to/kun/bin/kun
+./bin/rundesk --check-kun
+./bin/rundesk --data ./data
 ```
 
-以上命令分别构建两个项目自己的程序。RunDesk 可查找其可执行文件旁的 Kun，初始化也可保存绝对路径；显式 `--kun` 参数优先。缺失、启动失败或协议不兼容会明确报错，不回退 Codex。宿主实际连接时读取 `hello`，校验协议和所需能力；静态能力目录不能代替当前引擎的握手结果。
-
-仅运行 Codex 的部署无需安装 Kun。只构建 RunDesk 也无需 Kun 的源码。Kun 可单独通过 JSONL 使用，不依赖 RunDesk、Node.js 或 Codex。
+- `make host` 和 `make kun` 可分别构建。`make package` 生成双程序部署目录，`make package-windows` 生成 Windows amd64 目录。只部署宿主可使用 `make package-host`。
+- `--check-kun` 只检查随包程序或指定的 `--kun`。无需读取线上数据或配置模型。它输出引擎版本、协议版本及诊断和检查点能力。
+- 管理员通过 `GET /api/v1/setup/kun` 查看 `runtime.source`、`runtime.path`、`runtime.installed` 与 `runtime.expectedProtocol`。`kunPath` 仍保留已保存的值。启动参数覆盖时，两条路径可能不同。`available` 表示上次保存的握手和文件身份仍有效，`ready` 还要求匹配的模型测试。
+- `POST /api/v1/setup/check` 发送 `{"kind":"kun-worker"}` 可检查当前程序。检查使用临时目录，不保存配置，不向模型发送数据。原来的 `kind=kun` 版本检查仍可使用。
+- 使用独立工具时在 `kun/` 下执行 `make build`，其输出目录为 `kun/bin/`。常规双程序构建输出到仓库根目录的 `bin/`。
 
 ## 兼容范围
 
 | 组合或数据 | 规则 |
 | --- | --- |
-| 本源码 RunDesk 0.72.0 + Kun 0.17.0 | 当前配套组合；诊断使用宿主只读证据桥 |
+| 本源码 RunDesk 0.87.0 + Kun 0.17.0 | 当前配套组合；诊断使用宿主只读证据桥 |
 | RunDesk 0.49.3 + Kun 0.17.0 | 协议 16 的普通核心方法可兼容；旧宿主的 snapshot-path 诊断需要升级宿主 |
 | RunDesk 0.49.4 及后续宿主 + 旧协议 16 worker | 以实际握手能力决定是否可用；缺少新诊断 provider 能力时不得启动新诊断 |
 | Kun 0.16.0 执行目录、检查点与分叉清单 | 0.17.0 显式兼容既有格式，并继续执行结构、哈希与状态校验 |
@@ -52,19 +49,17 @@ Kun 执行目录继续沿用原路径和 journal 结构，不迁移为 RunDesk �
 
 ## 验证入口
 
-RunDesk 的根 module 和 SDK 快照分别测试。跨进程测试使用明确指定的外部引擎，不在测试时从宿主源码重新编译隐藏副本：
-
 ```bash
-RUNDESK_TEST_KUN=/absolute/path/to/kun/bin/kun \
-RUNDESK_TEST_HOST=/absolute/path/to/rundesk/bin/rundesk go test ./...
-python3 scripts/validate-kun.py --kun /absolute/path/to/kun/bin/kun
+make test-kun
+make test
+python3 -B scripts/validate-kun.py --output ../kun-validation --checks build,engine,sdk-test,sdk-vet,http
 ```
 
-验证脚本只构建 RunDesk，记录外部 Kun 的路径、文件摘要和 `--version` 结果，并把 `RUNDESK_TEST_HOST` / `RUNDESK_TEST_KUN` 传给跨进程检查。Kun 自身测试在独立项目运行。局部模型夹具、交叉编译和真实部署的验收范围分别记录，不相互替代。
+验证脚本默认从仓库构建两个程序，`--kun` 可指定外部兼容性测试对象。HTTP 检查使用临时数据、真实子进程与本地模型夹具。浏览器测试依赖 Playwright 和 Chromium，程序运行本身不需要它们。
 
 ## 上游来源
 
-感谢 MichaelKinsy/PiG、Michael Kinsy 与 PiG 贡献者，以及 Mario Zechner / Pi。独立 Kun 保留既有 SSE 代码与选取测试的原文 MIT 许可、版权和逐文件来源。本源码包不包含 Kun 引擎实现。宿主和引擎各自列明所含部分，不把整个 Kun 称为 PiG 派生实现；见 [UPSTREAM](UPSTREAM.md)。
+感谢 MichaelKinsy/PiG、Michael Kinsy 与 PiG 贡献者，以及 Mario Zechner / Pi。参见 [Kun 来源清单](../kun/docs/UPSTREAM.md) 和 [第三方声明](../kun/THIRD_PARTY_NOTICES.md)。完整安装包在 `LICENSES/kun/` 保留引擎与依赖许可。
 
 ## 平台接口与公共资源
 
@@ -75,7 +70,3 @@ RunDesk 保持独立，不依赖 HarnessRouter；向下使用原生 Codex App Se
 资源目录、绑定、解析和策略服务已经接入任务准入与独立后端模块，记录 Skills、MCP、插件等声明的来源、版本和作用域。任务记录的是资源元数据；原生目录仍可能由外部工具修改，不能把声明清单当成已加载证明、内容快照或配置备份。完整资源写入管理、内容冻结和所有后端插件装载仍待扩展。Kun 的 `Start` Skills/MCP 公共类型继续使用；接口和边界见 [资源契约](RESOURCE-CONTRACTS.md)。
 
 公共调试层统一事件、证据查询和请求/响应查看，同时保留原始后端载荷及实际能力。单步、内部快照、检查点和分叉只对提供这些能力的引擎开放，不为其他引擎伪造内部状态。现有模型 HTTP 直通观测继续保留原协议和字节证据，不变成统一模型网关。
-
-## 验证范围
-
-Kun 跨进程测试需要外部可执行文件；仅编译宿主或 SDK 不能证明该链路通过。验证记录按原执行版本和环境区分，最新重构记录中缺少外部 Kun 的用例明确跳过。历史本地模型夹具、交叉编译和真实供应商验收互不替代，结果与复验入口统一见 [验证记录](VALIDATION.md)。

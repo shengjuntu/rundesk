@@ -58,7 +58,8 @@ Content-Type: application/json
 | `GET /setup/discovery` | 只读发现服务器硬件、工具和本机模型服务目录 |
 | `POST /setup/discovery` | 可附最多 16 个显式 endpoint 和密钥环境变量名称 |
 | `POST /setup/model-test` | 主动验证文本推理、自动函数调用与结果往返，返回 inferenceOK/roundTripOK/toolsOK |
-| `GET /setup/kun` | 查看专用 Kun 初始化实例、worker 握手与模型测试状态 |
+| `GET /setup/kun` | 查看专用维护实例、`runtime` 实际路径与来源、已保存的握手及模型测试状态 |
+| `POST /setup/check` | `kind=kun-worker` 用临时进程验证当前路径的握手，返回 `ok`、`result` 和 `error`。`kind=kun` 保留原版本检查 |
 | `POST /setup/kun` | endpoint/model、可选 apiKeyEnv/kunPath/expectedRevision；保存专用实例 |
 | `POST /setup/codex-installs` | version/confirm，选 method、源组或 registry；202 返回后台安装任务 |
 | `GET /setup/codex-installs`、`/{cid}` | 查看持久安装记录、日志、验证与中断状态 |

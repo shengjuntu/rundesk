@@ -60,7 +60,9 @@ Administrators can use the [Skill center](docs/SKILL-CENTER.md) to search ClawHu
 
 ## Current source version
 
-**RunDesk 0.86.0 source · external Kun 0.17.0 · worker protocol 16**
+**RunDesk 0.87.0 · bundled Kun 0.17.0 · worker protocol 16**
+
+The [Kun engine](kun/README.md) now builds from this repository. RunDesk owns the queue, permissions and event history. Each loaded Kun session uses a separate worker with its own execution journal. Both modules use [one SDK](kun/sdk). See [runtime architecture](docs/ARCHITECTURE.md#kun-runtime).
 
 Version 0.86.0 adds [trace diagnostics](docs/TRACE.md#trace-diagnosis). Choose a run under **Trace → Diagnostics** to inspect failure evidence, timing overlap and suggested checks. Reports use recorded events only. Preparing a follow-up does not send it. Generate an offline walkthrough with Go and Node.js using `node scripts/trace-diagnosis-demo.cjs > diagnosis.html`.
 
@@ -101,12 +103,12 @@ RunDesk runs independently of HarnessRouter. Unsupported UHP step/token budgets 
 
 ## Quick start
 
-A staged Linux or Windows package includes RunDesk, `recipes/`, `config/` and a platform launcher. The standalone Kun executable is included when explicitly provided for packaging. The resulting package does not require Go, Python, Node.js or npm on the host.
+Linux and Windows packages include RunDesk, Kun, `recipes/`, `config/` and a launcher. Starting the packaged programs requires no Go, Python, Node.js or npm installation.
 
 On Linux, extract the package and run:
 
 ```bash
-chmod +x ./start-rundesk.sh
+chmod +x ./start-rundesk.sh ./rundesk ./kun
 ./start-rundesk.sh
 ```
 
@@ -118,10 +120,11 @@ Use **Go 1.25.12** or a compatible newer toolchain. The WebUI is embedded; no fr
 
 ```bash
 make build
+./bin/rundesk --check-kun
 ./bin/rundesk --data ./data
 ```
 
-Use `make package PACKAGE_DIR=../rundesk-portable` to stage a new deployment directory outside this checkout; add `KUN_BINARY=/absolute/path/to/kun` when needed. When deploying the binary outside this source checkout, also deploy `recipes/` and `config/` beside it. Set `RUNDESK_RECIPES_DIR` for another recipe directory and `RUNDESK_BUILD_SOURCES` for a chosen source-list JSON file. The WebUI remains embedded; editable build assets are external. See [deployment](docs/SETUP.md).
+Use `make package PACKAGE_DIR=../rundesk-portable` for both executables and the required resources. Use `make package-windows` to cross-build and stage Windows amd64. For a host-only deployment, use `make package-host`. Keep `recipes/` and `config/` beside RunDesk.
 
 Open <http://127.0.0.1:3210> to initialize the installation. Discovery checks the machine running RunDesk, which may be a remote server. You can enter a model endpoint manually and skip Codex or Docker when they are not needed yet. To explore the interface without real model calls:
 
@@ -129,13 +132,13 @@ Open <http://127.0.0.1:3210> to initialize the installation. Discovery checks th
 ./bin/rundesk --data ./demo-data --demo
 ```
 
-For Kun, build the independent Kun project, then pass its executable:
+The default worker is next to the host. A saved executable path takes precedence. An explicit override has the highest priority, for example
 
 ```bash
 ./bin/rundesk --data ./data --kun /absolute/path/to/kun/bin/kun
 ```
 
-This package builds RunDesk only. The lightweight SDK in `third_party/kun-sdk` allows the host to build without Kun engine sources. The SDK’s `your-org` module path is an unpublished placeholder resolved locally by `go.mod`. Missing or incompatible Kun is reported explicitly.
+The preflight command checks the adjacent binary or the explicit `--kun` path without opening a RunDesk database. In setup, **Check active worker** verifies the effective server selection, including any saved path. A successful handshake only confirms protocol compatibility. Configure the model and run the inference and tool-call checks separately.
 
 Kun uses a tool-capable Chat Completions service; Codex uses its native provider and authentication configuration. Daily execution uses Codex environments; Kun configurations serve maintenance and retained research APIs. Existing records retain their identity, while ordinary Kun conversations can no longer receive new daily turns. See [setup and deployment](docs/SETUP.md) for Windows, Docker, and optional Codex installation.
 
@@ -148,7 +151,7 @@ Kun uses a tool-capable Chat Completions service; Codex uses its native provider
 | Harness developers and researchers | [Kun integration](docs/KUN.md) · [Harness controls](docs/KUN-HARNESS.md) · [Research APIs and historical workflows](docs/README.md#3-harness-开发与研究--harness-research) |
 | Maintainers and operators | [Architecture](docs/ARCHITECTURE.md) · [Skill center](docs/SKILL-CENTER.md) · [Build center](docs/BUILD-CENTER.md#build-workbench) · [Download sources](docs/BUILD-SOURCES.md) · [Upgrading](docs/UPGRADING.md) · [Security](SECURITY.md) |
 
-For local development, `make test` runs the host and SDK tests; `make check` adds race checks and `go vet`. Some integration checks require an independent Kun executable. See [validation](docs/VALIDATION.md) for reproduction and current scope, and [provenance](docs/validation/README.md) for preserved historical results.
+`make test-kun` checks the engine, SDK, subprocess handshake and focused integration tests. `make test` includes the full host suite. `make check` adds race checks and `go vet`. See [validation](docs/VALIDATION.md).
 
 ## Execution boundaries
 
@@ -159,6 +162,6 @@ For local development, `make test` runs the host and SDK tests; `make check` add
 
 ## Acknowledgements and license
 
-Thanks to [MichaelKinsy/PiG](https://github.com/MichaelKinsy/PiG), Michael Kinsy and contributors, Mario Zechner / Pi, and [HarnessRouter](https://github.com/HarnessRouter/harnessrouter). The independent Kun project retains selectively incorporated PiG SSE code and its original MIT notices; HarnessRouter/UHP informs the application/backend boundary. [Upstream provenance](docs/UPSTREAM.md) distinguishes incorporated code from design references.
+Thanks to [MichaelKinsy/PiG](https://github.com/MichaelKinsy/PiG), Michael Kinsy and contributors, Mario Zechner / Pi, and [HarnessRouter](https://github.com/HarnessRouter/harnessrouter). The Kun module retains selectively incorporated PiG SSE code and its original MIT notices; HarnessRouter/UHP informs the application/backend boundary. [Upstream provenance](docs/UPSTREAM.md) distinguishes incorporated code from design references.
 
 [License](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md) · [License texts](LICENSES)

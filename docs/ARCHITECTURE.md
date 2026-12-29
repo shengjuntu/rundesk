@@ -1,8 +1,46 @@
 # RunDesk 系统架构
 
-RunDesk 向应用提供持久任务与可检查的 Agent 执行过程。外部独立项目 Kun 和 Codex 是两个后端；模型 Provider、Kun 内部循环策略和操作系统执行环境分别建模。
+RunDesk 向应用提供持久任务与可检查的 Agent 执行过程。日常任务由 Codex 执行，维护和轨迹追问由 Kun 执行。模型 Provider、Kun 内部循环策略和操作系统执行环境分别建模。
 
 平台保持独立，自身接口命名为 **RunDesk Control API（RDCA）**，入口为 `/api/v1`。本源码包也提供固定 UHP `2026-10-19` 的 `/v1` 入口，与 RDCA 复用任务、资源、权限和调试核心，不依赖 HarnessRouter。已实现的入口不等于完整协议兼容；具体覆盖与后端限制见 [UHP 服务](UHP.md) 和 [API 定位与兼容计划](ARCHITECTURE.md#api-position)。
+
+<a id="kun-runtime"></a>
+
+## v0.87.0 的运行架构
+
+RunDesk 和 Kun 存放在同一仓库。一次构建生成两个可执行文件。宿主负责选择后端、核准请求和记录证据，Kun 在独立进程中执行模型与工具循环。一个会话对应一个已加载的 worker，空闲回收后仍可从宿主查看历史记录。
+
+```mermaid
+flowchart TD
+    A["WebUI 与应用 API"] --> B["RunDesk 权限与任务队列"]
+    B --> C["日常会话与应用"]
+    B --> D["维护任务与已确认的追问"]
+    C --> E["Codex App Server"]
+    D --> F["Kun SDK 客户端"]
+    F -->|"标准输入输出 · JSONL 16"| G["Kun 会话进程"]
+    G --> H["会话执行库"]
+    E --> I["宿主事件日志"]
+    G -->|"按序号补取事件"| I
+    I --> J["轨迹、规则诊断与证据"]
+    J -->|"固定快照的只读查询"| G
+```
+
+| 使用场景 | 处理位置 | 会发生什么 |
+| --- | --- | --- |
+| 日常对话、应用任务 | RunDesk → Codex | 使用原有环境、审批和任务准入规则 |
+| 打开智能诊断 | RunDesk 轨迹查询 | 对已保存的事件做规则分析，不启动模型推理 |
+| 准备追问 | 浏览器 | 固定当前证据，填写可编辑的草稿 |
+| 确认发送追问 | RunDesk → 独立 Kun 诊断会话 | 从只读证据桥查询指定轮次与事件上界，建议交由用户审核 |
+| 初始化与构建修复 | RunDesk → Kun 维护会话 | 使用该任务获准的工具与工作区，保留审批和结果验证 |
+
+### 生命周期与故障定位
+
+1. `internal/kunworker` 解析当前 worker。优先级依次为 `--kun`、已配置的路径、宿主同目录的 `kun` 或 `kun.exe`。指定程序缺失时直接报告错误。服务端的 PATH 不会替代失效的选择。
+2. `internal/app/runtime_kun.go` 在加载会话时通过 `kun/sdk/client` 启动子进程。握手检查引擎身份及协议版本，特定操作还需检查能力。实时控制要求存在活动连接。普通查询历史无需重启 worker。
+3. `kun/cmd/kun` 锁定 `<data>/kun/sessions/<sessionId>/worker.lock`，使用该目录的 `state.db`。宿主只通过 SDK 与它通信，按序号补取事件。Kun 序号和宿主事件编号属于不同命名空间。
+4. 先确认初始化页显示的实际程序，再点“检查当前 worker”。该动作使用临时目录，只进行 `hello` 握手，随后关闭进程。握手通过而维护助手未就绪时，核对保存的路径和模型推理、工具调用测试。替换程序或移动目录后应重新保存以验证文件身份。
+
+仓库根模块与 `kun/go.mod` 都通过本地 `replace` 引用 `kun/sdk/go.mod`。宿主的 Go 依赖只涉及客户端、协议和校验。引擎不导入宿主的数据库、队列或 WebUI。模块布局、构建命令与旧数据兼容范围见 [Kun 接口](KUN-SEPARATION.md)。
 
 ## 三个使命与职责
 
@@ -49,9 +87,9 @@ flowchart TD
 | 后端入口 | 注册内置后端、能力描述、准入、运行和停止分派 | `internal/app/backends.go`、`runtime_services.go`、`runtime_host.go` |
 | Codex 连接 | App Server JSON-RPC、原生线程/轮次、恢复和事件 | `internal/rpc`、`internal/app/runtime_codex.go` |
 | HTTP 观测 | 原协议直通、旁路字节副本、有界队列与采集完整性 | `internal/observeproxy`、`internal/app/observation.go` |
-| Kun 连接 | 外部 worker 启动、真实版本/能力握手、请求关联、事件补取 | SDK `client`、`internal/app/runtime_kun.go` |
-| Kun 公共契约 | 消息、客户端与纯校验；不链接执行内核 | `third_party/kun-sdk` |
-| 外部 Kun 执行内核 | 模型/工具循环、控制、快照、动作账本、回放、Skill 快速路径 | 独立 Kun 项目 `internal/engine`、`cmd/kun` |
+| Kun 连接 | worker 选择与启动、版本和能力握手、请求关联、事件补取 | SDK `client`、`internal/app/runtime_kun.go` |
+| Kun 公共契约 | 消息、客户端与纯校验；不链接执行内核 | `kun/sdk` |
+| Kun 执行内核 | 模型/工具循环、控制、快照、动作账本、回放、Skill 快速路径 | `kun/internal/engine`、`kun/cmd/kun` |
 | 执行环境 | 本机进程、Codex 容器与挂载/租约 | `internal/app/execution.go` 及 environment 文件 |
 | 界面与调试 | 统一工作台、轨迹/模型交互、只读问答工具和 Kun 高级面板 | `internal/web`、`internal/debugapi`、`internal/tracequery` |
 

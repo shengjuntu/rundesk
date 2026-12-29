@@ -21,10 +21,10 @@ import (
 	"sync"
 	"time"
 
-	kc "github.com/your-org/kun/sdk/client"
-	p "github.com/your-org/kun/sdk/protocol"
+	"github.com/shengjuntu/rundesk/internal/kunworker"
 	"github.com/shengjuntu/rundesk/internal/store"
 	setuptools "github.com/shengjuntu/rundesk/plugins/rundesk-setup-tools"
+	p "github.com/your-org/kun/sdk/protocol"
 )
 
 const setupKunInstanceID = "setup-kun"
@@ -43,6 +43,7 @@ type SetupKunInput struct {
 }
 
 type setupKunConfig struct {
+	WorkerSource      string  `json:"workerSource,omitempty"`
 	Endpoint          string  `json:"endpoint"`
 	Model             string  `json:"model"`
 	APIKeyEnv         string  `json:"apiKeyEnv,omitempty"`
@@ -56,6 +57,7 @@ type setupKunConfig struct {
 }
 
 type SetupKunStatus struct {
+	Runtime     kunworker.Selection   `json:"runtime"`
 	Configured  bool                  `json:"configured"`
 	Available   bool                  `json:"available"`
 	Ready       bool                  `json:"ready"`
@@ -97,13 +99,15 @@ func (m *Manager) setupKunStatus() (SetupKunStatus, error) {
 	var saved setupKunConfig
 	err := m.Store.Get("system", "setup-kun", &saved)
 	if errors.Is(err, sql.ErrNoRows) {
-		return SetupKunStatus{KunPath: m.kunExecutable()}, nil
+		choice := kunworker.Select(m.Kun, "", "")
+		return SetupKunStatus{KunPath: choice.Path, Runtime: choice}, nil
 	}
 	if err != nil {
 		return SetupKunStatus{}, err
 	}
-	result := SetupKunStatus{Configured: true, InstanceID: saved.InstanceID, WorkspaceID: saved.WorkspaceID, Revision: saved.Revision, KunPath: saved.KunPath, Worker: saved.Worker, Endpoint: saved.Endpoint, Model: saved.Model, APIKeyEnv: saved.APIKeyEnv}
-	actual := m.kunExecutable()
+	choice := kunworker.Select(m.Kun, saved.KunPath, saved.WorkerSource)
+	result := SetupKunStatus{Runtime: choice, Configured: true, InstanceID: saved.InstanceID, WorkspaceID: saved.WorkspaceID, Revision: saved.Revision, KunPath: saved.KunPath, Worker: saved.Worker, Endpoint: saved.Endpoint, Model: saved.Model, APIKeyEnv: saved.APIKeyEnv}
+	actual := choice.Path
 	resolved, pathErr := exec.LookPath(actual)
 	if pathErr == nil {
 		resolved, pathErr = filepath.Abs(resolved)
@@ -165,8 +169,15 @@ func (m *Manager) saveSetupKun(ctx context.Context, in SetupKunInput) (SetupKunS
 		return SetupKunStatus{}, failure(409, "revision_conflict", "Kun initialization settings changed; reload and retry")
 	}
 	path := strings.TrimSpace(in.KunPath)
+	current := kunworker.Select(m.Kun, old.KunPath, old.WorkerSource)
 	if path == "" {
-		path = m.kunExecutable()
+		path = current.Path
+	}
+	source := kunworker.Configured
+	if m.Kun != "" {
+		source = kunworker.CLI
+	} else if path == current.BundledPath {
+		source = kunworker.Bundled
 	}
 	if len(path) > 4096 || strings.ContainsAny(path, "\x00\r\n") {
 		return SetupKunStatus{}, failure(400, "invalid_kun_path", "Enter a local Kun executable path")
@@ -194,29 +205,12 @@ func (m *Manager) saveSetupKun(ctx context.Context, in SetupKunInput) (SetupKunS
 	if pathErr != nil {
 		resolved, _ = filepath.Abs(path)
 	}
-	next := setupKunConfig{Endpoint: endpoint, Model: cfg.Model, APIKeyEnv: cfg.APIKeyEnv, KunPath: resolved, InstanceID: setupKunInstanceID, WorkspaceID: buildAssistantDigest("setup-kun-workspace")[:24], Revision: old.Revision + 1}
+	next := setupKunConfig{WorkerSource: source, Endpoint: endpoint, Model: cfg.Model, APIKeyEnv: cfg.APIKeyEnv, KunPath: resolved, InstanceID: setupKunInstanceID, WorkspaceID: buildAssistantDigest("setup-kun-workspace")[:24], Revision: old.Revision + 1}
 	if pathErr == nil {
 		next.WorkerFingerprint, pathErr = setupWorkerFingerprint(resolved)
 	}
 	if pathErr == nil {
-		probeDir := filepath.Join(m.Data, "setup-worker-probes")
-		if err = os.MkdirAll(probeDir, 0700); err != nil {
-			return SetupKunStatus{}, err
-		}
-		temp, e := os.MkdirTemp(probeDir, "hello-")
-		if e != nil {
-			return SetupKunStatus{}, e
-		}
-		defer os.RemoveAll(temp)
-		probeCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		client, e := kc.Launch(probeCtx, resolved, temp)
-		cancel()
-		if e == nil {
-			next.Worker = client.Info()
-			client.Close()
-		} else {
-			pathErr = e
-		}
+		next.Worker, pathErr = kunworker.Probe(ctx, resolved)
 	}
 	if pathErr != nil {
 		next.WorkerFingerprint = ""

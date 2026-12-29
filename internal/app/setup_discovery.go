@@ -474,11 +474,7 @@ func (m *Manager) discoverSetup(parent context.Context, in SetupDiscoveryInput) 
 			defer wg.Done()
 			tool := SetupDiscoveryTool{ID: spec.id, Path: spec.path, Status: "unavailable"}
 			path, e := exec.LookPath(spec.path)
-			// The runtime prefers its configured/adjacent worker. Discover an
-			// already installed PATH worker too so setup can save its exact path.
-			if e != nil && spec.id == "kun" && m.Kun == "" {
-				path, e = exec.LookPath("kun")
-			}
+			// Report the selected worker only. A different PATH entry cannot satisfy this configuration.
 			if e == nil {
 				tool.Path = path
 				probe, cancel := context.WithTimeout(ctx, 3*time.Second)

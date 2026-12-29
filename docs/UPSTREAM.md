@@ -1,6 +1,6 @@
 # Kun upstream provenance
 
-Since RunDesk 0.49.4, Kun 0.17.0 is an independent project consumed through a lightweight SDK snapshot under `third_party/kun-sdk` and an external executable. RunDesk no longer distributes the Kun engine source. The PiG-derived MCP SSE decoder retained by the host is listed below; the extracted engine has its own current ledger and preserves the original notices. This repository is not a fork or a complete distribution of PiG.
+RunDesk 0.87.0 includes the Kun 0.17.0 sources under `kun/`. The host and worker consume the same `kun/sdk` module. See the [engine provenance ledger](../kun/docs/UPSTREAM.md) and [preserved notices](../kun/THIRD_PARTY_NOTICES.md).
 
 ## PiG source actually incorporated
 
@@ -30,7 +30,7 @@ PiG's TUI, extension/Node runtime, providers/model catalogue, tools, full MCP cl
 
 ## Verification
 
-In this host, MCP chunking, bounds, callback stop and transport tests run in `go test ./internal/mcp`. In the independent Kun project, SSE parity tests run in `go test ./internal/engine`; its engine tests cover fragment assembly, incomplete streams, write boundaries, snapshots, deduplication, controls and interrupted-action recovery. RunDesk integration tests launch an explicitly selected external Kun against a local model fixture; they no longer build a hidden engine from host sources.
+In this host, MCP chunking, bounds, callback stop and transport tests run in `go test ./internal/mcp`. In the `kun/` module, SSE parity tests run in `go test ./internal/engine`; its engine tests cover fragment assembly, incomplete streams, write boundaries, snapshots, deduplication, controls and interrupted-action recovery. RunDesk integration tests launch an explicitly selected external Kun against a local model fixture; they no longer build a hidden engine from host sources.
 
 ## Core tool behavior references in 0.44.0
 

@@ -1,6 +1,13 @@
 # 验证范围与复验
 
-RunDesk **0.86.0** 的本版验证项目与实际结果见[发布验证记录](validation/current/release-086.json)。
+RunDesk **0.87.0** 的本版验证项目与实际结果见[发布验证记录](validation/current/release-087.json)。
+
+## 0.87.0 同仓构建与独立进程
+
+- `make test-kun` 先构建宿主和 worker，再检查 Kun、SDK、进程握手和固定快照追问。`make test` 运行三个模块的测试。
+- `node scripts/kun-bundled-host-test.cjs /path/to/rundesk` 使用真实二进制、浏览器及临时目录，验证随包查找、启动参数覆盖、握手、配置与模型状态分离、缺失时拒绝回退以及窄屏路径展示。
+- `python3 -B scripts/test_portable_package.py --binary bin/rundesk --kun bin/kun --output-dir ../portable-check` 对照资源、校验值和许可证，换工作目录复验握手，并启动临时实例检查配方导出。
+- 引擎和 SDK 可分别用 `go -C kun test -race ./...` 和 `go -C kun/sdk test -race ./...` 复验。Windows 包完成交叉编译，仍需目标机器实测。
 
 ## 0.86.0 智能诊断
 
@@ -13,7 +20,7 @@ RunDesk **0.86.0** 的本版验证项目与实际结果见[发布验证记录](v
 - `go test ./internal/app -run TestCheckpointIsolationAndTail` 验证交错会话编号、成员权限、固定上界、零快照、倒序翻页和最后一页。
 - `node scripts/trace-live-ui-test.cjs` 在 Chromium 中检查模拟事件、暂停、单次刷新、失败重试、过期响应、隐藏与恢复、断开通知、跨轮次及窄屏。可附加离线 HTML 路径。
 - `node scripts/trace-agents-host-test.cjs /path/to/rundesk` 使用独立数据目录和回环服务测试真实事件流、SQLite 与内嵌页面。四轮模拟任务共 28 条命令，检查尾页和回切轮次。
-- `node scripts/trace-artifacts-upgrade-test.cjs /path/to/old/rundesk /path/to/new/rundesk` 支持 0.83.0、0.84.0 和 0.85.0 启动的临时数据目录，使用 0.86.0 复验历史事件 ID 与文件内容。
+- `node scripts/trace-artifacts-upgrade-test.cjs /path/to/old/rundesk /path/to/new/rundesk` 支持 0.83.0、0.84.0、0.85.0 和 0.86.0 启动的临时数据目录，使用 0.87.0 复验历史事件 ID 与文件内容。
 
 ## 0.84.0 制品追踪
 
@@ -55,7 +62,7 @@ node scripts/trace-agents-host-test.cjs ./bin/rundesk
 go mod verify
 go test ./...
 go vet ./...
-(cd third_party/kun-sdk && go test ./... && go vet ./...)
+(cd kun/sdk && go test ./... && go vet ./...)
 make build
 node scripts/trace-playback-test.cjs
 node scripts/trace-playback-ui-test.cjs
@@ -74,7 +81,7 @@ node scripts/trace-files-demo.cjs --agents > replay.html
 go mod verify
 go test ./...
 go vet ./...
-(cd third_party/kun-sdk && go test ./... && go vet ./...)
+(cd kun/sdk && go test ./... && go vet ./...)
 make build
 node scripts/trace-agents-test.cjs
 node scripts/trace-agents-ui-test.cjs
@@ -177,7 +184,7 @@ python3 scripts/test_profiles.py
 python3 scripts/test_upstream_profiles.py
 ```
 
-`make test` 分别检查宿主与轻量 Kun SDK；`make check` 包含两者的 race 和 vet。部分真实独立进程检查需要可执行的 Kun 与本版宿主，未提供时必须报告跳过，不能计作通过：
+`make test` 检查宿主、Kun 和共享 SDK。`make check` 包含三者的竞态检查和 vet。部分真实独立进程检查需要可执行的 Kun 与本版宿主，未提供时必须报告跳过，不能计作通过：
 
 ```sh
 RUNDESK_TEST_KUN=/absolute/path/to/kun \
